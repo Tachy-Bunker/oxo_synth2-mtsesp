@@ -1,5 +1,6 @@
 import AVFoundation
 import AudioToolbox
+import CoreAudioKit
 
 /// Oxo Synth2 as an iPad AUv3 instrument (aumu OXS2 / OXOM): the C++
 /// Synth2Instance does the work; this class is the host-facing shell —
@@ -91,6 +92,12 @@ public final class OxoSynth2AudioUnit: AUAudioUnit {
     }
     public override var channelCapabilities: [NSNumber]? { [0, 2] }
     public override var canProcessInPlace: Bool { true }
+
+    public override func supportedViewConfigurations(
+        _ availableViewConfigurations: [AUAudioUnitViewConfiguration]
+    ) -> IndexSet {
+        IndexSet(availableViewConfigurations.indices)
+    }
 
     public override func allocateRenderResources() throws {
         try super.allocateRenderResources()

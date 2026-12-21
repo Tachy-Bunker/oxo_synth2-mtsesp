@@ -1,5 +1,8 @@
 # Oxo Synth2 release notes
 
+## 1.1.11 (21) — 2026-12-21
+- iPad: GarageBand now shows the fullscreen/expand button for the AUv3
+
 ## 1.1.10 (20) — 2026-12-03
 - Windows: banks in sub-folders: the browser highlights the loaded patch again and < > step through the bank
 
