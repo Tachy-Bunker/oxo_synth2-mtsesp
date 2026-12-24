@@ -69,6 +69,7 @@ smtg_add_vst3plugin(OxoSynth2VST3
     SOURCES_LIST
         "${OXO_SRC}/OxoSynth2CIDs.h"
         "${OXO_SRC}/OxoSynth2Processor.cpp"
+        "${OXO_ROOT}/third_party/MTS-ESP/libMTSClient.cpp"
         "${OXO_SRC}/OxoSynth2Processor.h"
         "${OXO_SRC}/OxoSynth2Controller.cpp"
         "${OXO_SRC}/OxoSynth2Controller.h"
@@ -82,7 +83,7 @@ smtg_add_vst3plugin(OxoSynth2VST3
         "${OXO_ROOT}/EditorCore/SynthEditorCore.hpp"
 )
 target_compile_features(OxoSynth2VST3 PRIVATE cxx_std_20)
-target_compile_definitions(OxoSynth2VST3 PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE _USE_MATH_DEFINES)
+target_compile_definitions(OxoSynth2VST3 PRIVATE OXO_MTS_ESP=1 NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE _USE_MATH_DEFINES)
 target_compile_options(OxoSynth2VST3 PRIVATE /EHsc /fp:precise /utf-8)
 target_include_directories(OxoSynth2VST3 PRIVATE
     "${OXO_ROOT}" "${OXO_GENERATED_DIR}" "${OXO_ZLIB}" "${CMAKE_CURRENT_BINARY_DIR}/zlib"

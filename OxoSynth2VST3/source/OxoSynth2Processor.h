@@ -1,5 +1,6 @@
 #pragma once
 
+#include "EditorCore/TuningRuntime.hpp"
 #include "EngineCore/PatchLibrary.hpp"
 #include "EngineCore/ProgramChange.hpp"
 #include "EngineCore/Sy1Codec.hpp"
@@ -61,6 +62,7 @@ private:
     std::atomic<bool> programChangeOn_{false}; // menu > Program change ("OxoProgramChangeOn", settings.json)
     uint64_t sentVoices_ = 0; // last voice activity reported (kVoiceStateParamIdBase)
     s2::Synth synth_;
+    TuningRuntime tuning_{synth_};
     // Lock-free mirror of the patch for getState/setState (UI thread); the
     // audio thread owns synth_ and picks a restored patch up via pending_.
     std::array<std::atomic<int32_t>, s2::kParamCount> values_;
@@ -74,6 +76,7 @@ private:
     s2::LibraryProgram program_; // the LCD's library program, kept in the state chunk (nameMutex_)
     std::string theme_;          // the editor's palette of this instance, ditto
     uint32_t editorZoom_ = 0;    // the editor's size of this instance, ditto ("OxoEditorZoom")
+    std::string tuningState_;   // instance tuning JSON (nameMutex_)
     std::string otherSession_;   // a later version's session lines, written back as read
 };
 

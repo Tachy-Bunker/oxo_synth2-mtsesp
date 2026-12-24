@@ -16,6 +16,14 @@ extern "C" {
 // OxoSynth2Hooks.editorZoom / the state chunk's oxo.editorZoom: 100% size.
 #define OXO_EDITOR_ZOOM_100 10000
 
+enum {
+    OXO_TUNING_MTS_AVAILABLE = 1,
+    OXO_TUNING_MTS_AUTO = 2,
+    OXO_TUNING_MTS_CONNECTED = 4,
+    OXO_TUNING_SCL_LOADED = 8,
+    OXO_TUNING_KBM_LOADED = 16
+};
+
 typedef struct OxoSynth2Hooks {
     void *ctx;
     int32_t (*getValue)(void *ctx, int32_t id);                // native value
@@ -85,6 +93,10 @@ typedef struct OxoSynth2Hooks {
     // the user's resizes only, never on a size the host imposes.
     int32_t (*editorZoom)(void *ctx);
     void (*setEditorZoom)(void *ctx, int32_t zoom);
+    int32_t (*tuningFlags)(void *ctx);
+    void (*setTuningAutoConnect)(void *ctx, int32_t on);
+    int32_t (*loadTuningFile)(void *ctx, const char *path, int32_t mapping); // UTF-8 path; mapping = KBM
+    void (*clearTuning)(void *ctx, int32_t mappingOnly);
 } OxoSynth2Hooks;
 
 // Asks the host for a new editor width (the height follows the aspect):

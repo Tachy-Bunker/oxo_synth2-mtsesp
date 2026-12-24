@@ -13,6 +13,7 @@
 // after the patch text, "oxo.<key>=<value>", which every .sy1 reader skips
 // (ParseSy1 reads only ver= and color=):
 //   oxo.editorZoom=<n>  the editor's size, 10000 = its 100% (OXO_EDITOR_ZOOM_100)
+//   oxo.tuning=<json>  auto-connect and embedded Scala files for this instance
 // Unknown oxo. lines (a later version's) are kept and written back. A
 // version above 4 is read as v4: the header never changes again.
 
@@ -32,6 +33,7 @@ inline constexpr char kStateMagic[4] = {'O', 'X', 'S', '2'};
 inline constexpr uint32_t kStateVersion = 4;
 inline constexpr std::string_view kSessionPrefix = "oxo.";
 inline constexpr std::string_view kEditorZoomKey = "oxo.editorZoom";
+inline constexpr std::string_view kTuningKey = "oxo.tuning";
 
 struct PluginState {
     s2::Sy1Patch patch;
@@ -40,6 +42,7 @@ struct PluginState {
     std::string theme; // per instance (session only, never in a patch)
     uint32_t editorZoom = 0; // ditto: this instance's editor size, 10000 = 100%, 0 = never set
     std::string otherSession; // a later version's oxo. lines, kept as read ("k=v\n"...)
+    std::string tuning = {};  // per instance (session only, opaque tuning JSON)
 };
 
 inline std::vector<uint8_t> EncodeState(const PluginState &state) {
@@ -58,6 +61,7 @@ inline std::vector<uint8_t> EncodeState(const PluginState &state) {
     out.insert(out.end(), text.begin(), text.end());
     std::string session;
     if (state.editorZoom) session += std::string(kEditorZoomKey) + "=" + std::to_string(state.editorZoom) + "\n";
+    if (!state.tuning.empty()) session += std::string(kTuningKey) + "=" + state.tuning + "\n";
     session += state.otherSession;
     out.insert(out.end(), session.begin(), session.end());
     return out;
@@ -67,6 +71,7 @@ inline std::vector<uint8_t> EncodeState(const PluginState &state) {
 inline void ReadSession(std::string_view text, PluginState &state) {
     state.editorZoom = 0;
     state.otherSession.clear();
+    state.tuning.clear();
     for (bool first = true; !text.empty(); first = false) {
         const size_t eol = text.find_first_of("\r\n");
         const std::string_view line = text.substr(0, eol);
@@ -78,6 +83,8 @@ inline void ReadSession(std::string_view text, PluginState &state) {
             const std::string_view value = line.substr(eq + 1);
             const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), zoom);
             if (ec == std::errc{} && end == value.data() + value.size()) state.editorZoom = zoom;
+        } else if (line.substr(0, eq) == kTuningKey) {
+            state.tuning = line.substr(eq + 1);
         } else {
             state.otherSession.append(line).append("\n");
         }

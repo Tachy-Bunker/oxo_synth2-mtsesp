@@ -9,6 +9,7 @@ ifeq ($(shell uname),Darwin)
 LIBS += -framework CoreFoundation
 endif
 HDRS := $(wildcard *.hpp) $(wildcard ../EngineCore/*.hpp) ../EditorCore/Json.hpp ../EditorCore/State.hpp ../EditorCore/Settings.hpp ../EditorCore/Themes.hpp ../EditorCore/UpdateCheck.hpp \
+        ../EditorCore/Tuning.hpp ../EditorCore/TuningRuntime.hpp $(wildcard ../third_party/tuning-library/*.h) \
         ../Windows_Build/Source/WindowsZoomSettings.hpp \
         ../Shared/SynthTheme.swift ../Shared/SynthUpdateCheck.swift
 

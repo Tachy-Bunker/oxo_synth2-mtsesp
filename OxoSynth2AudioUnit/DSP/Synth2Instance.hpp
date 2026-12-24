@@ -8,6 +8,7 @@
 #include "EditorCore/State.hpp"
 #include "EditorCore/Storage.hpp"
 #include "EditorCore/SynthEditorCore.hpp"
+#include "EditorCore/TuningRuntime.hpp"
 #include "EngineCore/MidiLearn.hpp"
 #include "EngineCore/Synth.hpp"
 
@@ -74,6 +75,7 @@ public:
     int32_t LastCC() override { return lastCc_.load(std::memory_order_relaxed); }
     uint64_t VoiceStates() override { return voices_.load(std::memory_order_relaxed); }
     void AllNotesOff() override { panic_.store(true, std::memory_order_release); }
+    void TuningChanged(const TuningSettings &tuning) override { tuning_.Configure(tuning); }
     void PatchLoading() override { clearDelay_.store(true, std::memory_order_release); }
     bool ProgramBankChanged(const s2::ProgramBankValues &values) override {
         programs_.Publish(std::make_unique<s2::ProgramBankValues>(values));
@@ -107,7 +109,8 @@ public:
 
     std::vector<uint8_t> EncodeState() {
         PollProgramChange(); // the session keeps a program the render switched to
-        return vst3::EncodeState({CurrentPatch(), volume_.load(), Program(), Theme(), uint32_t(EditorZoom()), otherSession_});
+        return vst3::EncodeState({CurrentPatch(), volume_.load(), Program(), Theme(), uint32_t(EditorZoom()), otherSession_,
+                                 EncodeTuning(Tuning())});
     }
     bool RestoreState(const uint8_t *data, size_t size) {
         vst3::PluginState st;
@@ -119,6 +122,13 @@ public:
         RestoredTheme(st.theme);
         RestoredEditorZoom(int32_t(st.editorZoom));
         otherSession_ = st.otherSession;
+        auto tuning = DecodeTuning(st.tuning);
+        if (!tuning_.Configure(tuning)) {
+            tuning.scl.clear();
+            tuning.kbm.clear();
+            tuning_.Configure(tuning);
+        }
+        RestoredTuning(std::move(tuning));
         RestoredPatch(p.name, p.color, st.program);
         return true;
     }
@@ -167,12 +177,13 @@ public:
     }
 
     void Midi(uint8_t status, uint8_t d1, uint8_t d2) {
+        const int channel = status & 0x0F;
         switch (status & 0xF0) {
         case 0x90:
-            if (d2) synth_.NoteOn(d1 & 127, d2 & 127);
-            else synth_.NoteOff(d1 & 127);
+            if (d2) synth_.NoteOn(d1 & 127, d2 & 127, channel);
+            else synth_.NoteOff(d1 & 127, channel);
             break;
-        case 0x80: synth_.NoteOff(d1 & 127); break;
+        case 0x80: synth_.NoteOff(d1 & 127, channel); break;
         case 0xB0: ControlChange(d1 & 127, d2 & 127); break;
         case 0xC0: ProgramChange(d1 & 127); break;
         case 0xE0: synth_.PitchBend((d1 & 127) | ((d2 & 127) << 7)); break;
@@ -181,6 +192,7 @@ public:
         }
     }
 
+    TuningRuntime &TuningForRender() { return tuning_; }
     void BeginBlock(uint32_t frames) { synth_.BeginBlock(int(frames)); }
     void Render(float *left, float *right, int frames) {
         synth_.Render(left, right, frames);
@@ -218,6 +230,7 @@ private:
     }
 
     s2::Synth synth_;
+    TuningRuntime tuning_{synth_};
     std::array<std::atomic<int32_t>, s2::kParamCount> values_;
     std::array<std::atomic<uint64_t>, 2> dirty_;
     std::array<std::atomic<int>, s2::kParamCount> learnCc_;
