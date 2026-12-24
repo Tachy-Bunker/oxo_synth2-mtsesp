@@ -1,0 +1,87 @@
+name: Desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      mac-runner:
+        description: GitHub-hosted macOS image
+        type: choice
+        default: xcode-27
+        options:
+          - xcode-27
+          - macos-26
+          - macos-15
+          - macos-15-intel
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    uses: ./.github/workflows/windows-release.yml
+  linux:
+    uses: ./.github/workflows/linux-release.yml
+  macos:
+    uses: ./.github/workflows/macos-release.yml
+    with:
+      runner: ${{ inputs['mac-runner'] }}
+  publish:
+    name: Verify assets and publish the preview
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-release'
+          merge-multiple: true
+          path: release-assets
+      - name: Check packages and create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          product="$(sed -n 's/^OXO_PRODUCT_NAME = //p' Identity.xcconfig)"
+          version="$(sed -n 's/^MARKETING_VERSION = //p' Identity.xcconfig)"
+          build="$(sed -n 's/^CURRENT_PROJECT_VERSION = //p' Identity.xcconfig)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$build" =~ ^[0-9]+$ ]]
+          tag="v$version-mtsesp.$build"
+          prefix="${product// /}-$version-$build"
+          files=("$prefix-Windows-x64.exe" "$prefix-Windows-x64.zip" "$prefix-Linux.tar.gz" "$prefix-macOS.dmg")
+          cd release-assets
+          for file in "${files[@]}"; do
+            test -s "$file"
+            read -r hash listed < "$file.sha256"
+            listed="${listed%$'\r'}"
+            test "${listed#\*}" = "$file"
+            printf '%s  %s\n' "$hash" "$file" | sha256sum --check --strict
+          done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          cat > release-notes.txt <<'NOTES'
+          Synth2 MTS-ESP includes MTS-ESP and local Scala SCL/KBM tuning. Its plug-in IDs let it be installed alongside upstream Oxo Synth2.
+
+          ## Downloads
+
+          - **Windows x64 VST3** — run the setup executable or use the ZIP for manual installation. The setup executable is unsigned.
+          - **Linux x86-64 and ARM64 VST3** — extract the tar.gz and run the bundled install.sh. The builds target glibc 2.36 or newer.
+          - **macOS 14+ universal VST3 and AUv2** — open the DMG for the installer package. The plug-ins are ad hoc signed and the package is unsigned and unnotarized. macOS may require explicit approval for the downloaded installer. [Apple's Gatekeeper guidance](https://support.apple.com/en-us/102445)
+
+          SHA256SUMS.txt contains the checksums for the downloads.
+          NOTES
+          printf '\n[GitHub Actions build and installer checks](%s/%s/actions/runs/%s)\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> release-notes.txt
+          gh release create "$tag" "${files[@]}" SHA256SUMS.txt --draft --prerelease \
+            --target "$GITHUB_SHA" --title "$product $version (build $build)" --notes-file release-notes.txt
+          test "$(gh release view "$tag" --json assets --jq '.assets | length')" -eq 5
+          gh release edit "$tag" --draft=false
+          gh release view "$tag" --json tagName,isDraft,url

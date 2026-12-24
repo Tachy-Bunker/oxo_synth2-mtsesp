@@ -10,7 +10,14 @@ on:
         options:
           - xcode-27
           - macos-26
+          - macos-15
           - macos-15-intel
+  workflow_call:
+    inputs:
+      runner:
+        description: GitHub-hosted macOS image
+        type: string
+        default: xcode-27
 
 permissions:
   contents: read
