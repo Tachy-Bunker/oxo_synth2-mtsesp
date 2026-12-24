@@ -21,6 +21,9 @@ Formats: macOS VST3 + AUv2, iPad AUv3, Windows VST3 (x64), Linux VST3 (x86-64, A
 
 ## Download
 
+The fork's desktop builds appear as **Synth2 MTS-ESP** and can be installed
+alongside the upstream plug-in. [Fork releases](https://github.com/Tachy-Bunker/oxo_synth2-mtsesp/releases)
+
 Official builds are published on the Oxo Music website:
 
 - macOS 14+ (VST3 + AU, signed and notarized): <https://oxo-music.com/products/oxo_synth2>
@@ -177,7 +180,7 @@ tools\prepare_win_installer.bat   # dist\win\OxoSynth2-<version>-<build>-Windows
 
 Builds the release with clang-cl (static runtime: no VC++ redistributable
 needed), validates it, and packs the installer (puts the plugin in
-`C:\Program Files\Common Files\VST3`) and the `.zip` (installer, `README.pdf`,
+`C:\Program Files\Common Files\VST3`) and the `.zip` (installer, `README.txt`,
 raw bundle). Authenticode signing is optional (`OXO_WIN_SIGN_SHA1` or
 `OXO_WIN_SIGN_PFX`, see the top of the script); unsigned, SmartScreen warns
 on first run. `--help` lists the options.

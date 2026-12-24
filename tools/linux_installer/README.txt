@@ -1,8 +1,8 @@
-Oxo Synth2 for Linux (VST3)
+Synth2 MTS-ESP for Linux (VST3)
 ===========================
 
 A free, faithful recreation of the Synth1 software synthesizer.
-https://oxo-music.com
+https://github.com/Tachy-Bunker/oxo_synth2-mtsesp
 
 
 Requirements
@@ -27,15 +27,14 @@ In a terminal, in this folder:
 
     ./install.sh
 
-This copies OxoSynth2.vst3 into ~/.vst3, the per-user VST3 folder hosts
-scan. No root needed. Then rescan the plug-ins in your host: it appears
-as "Oxo Synth2" by "Oxo".
+This copies Synth2MTS-ESP.vst3 into ~/.vst3, the per-user VST3 folder hosts
+scan. Rescan the plug-ins in your host to find Synth2 MTS-ESP by Tachy-Bunker.
 
 For every user of the computer instead (into /usr/lib/vst3):
 
     sudo ./install.sh --system
 
-Or by hand: copy the OxoSynth2.vst3 folder into ~/.vst3.
+You can also copy the Synth2MTS-ESP.vst3 folder into ~/.vst3 by hand.
 
 
 Uninstall
@@ -45,8 +44,8 @@ Uninstall
 
 Your banks and settings stay where they are:
 
-- Banks:    ~/Documents/Oxo Music/Oxo Synth2
-- Settings: ~/.config/Oxo Music/Oxo Synth2
+- Banks     ~/Documents/Tachy-Bunker/Synth2 MTS-ESP
+- Settings  ~/.config/Tachy-Bunker/Synth2 MTS-ESP
 
 
 Tips
@@ -54,4 +53,4 @@ Tips
 
 - REAPER: if typing in the editor does not work (patch names), enable
   "Send all keyboard input to plug-in" in the FX window's menu.
-- Updates: menu > "Check for updates…" in the plug-in, or the website.
+- Updates are on the fork's GitHub Releases page.

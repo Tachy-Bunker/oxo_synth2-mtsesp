@@ -51,6 +51,9 @@
 #   export OXO_SIGN_ID_INSTALLER="Developer ID Installer: NAME (TEAMID)"
 #   export OXO_NOTARY_PROFILE="oxo-notary"   # xcrun notarytool store-credentials
 #
+# On CI, OXO_SIGN_ID_APP=- with --skip-notarize ad hoc signs the plug-ins
+# (including the AU's nested VST3) for an unsigned test installer.
+#
 # Optional escape hatch: Developer ID means Hardened Runtime, and the AU
 # dlopens the nested VST3. Same-Team-ID signatures satisfy library validation,
 # so this should not be needed - if a host still refuses to load the AU:
@@ -203,11 +206,15 @@ fi
 
 # ---------------------------------------------------------------- 3. sign
 if [[ -n "$SIGN_ID_APP" ]]; then
-    echo "==> Signing bundles (hardened runtime, timestamped)"
+    echo "==> Signing bundles"
     sign_bundle() { # <bundle> [extra codesign args...]
         local bundle="$1"; shift
-        codesign --force --timestamp --options runtime \
-            --sign "$SIGN_ID_APP" "$@" "$bundle"
+        if [[ "$SIGN_ID_APP" == "-" ]]; then
+            codesign --force --sign - "$@" "$bundle"
+        else
+            codesign --force --timestamp --options runtime \
+                --sign "$SIGN_ID_APP" "$@" "$bundle"
+        fi
     }
     # Inner-out: the nested copy first, then the component that seals it.
     sign_bundle "$STAGED_INNER_VST3"
@@ -294,7 +301,7 @@ rm -f "$DMG_PATH"
 hdiutil create -quiet -volname "$VOL_NAME" -srcfolder "$DMG_ROOT" \
     -fs HFS+ -format UDZO -ov "$DMG_PATH"
 
-if [[ -n "$SIGN_ID_APP" ]]; then
+if [[ -n "$SIGN_ID_APP" && "$SIGN_ID_APP" != "-" ]]; then
     codesign --force --timestamp --sign "$SIGN_ID_APP" "$DMG_PATH"
 fi
 [[ $NOTARIZE -eq 1 ]] && notarize "$DMG_PATH"

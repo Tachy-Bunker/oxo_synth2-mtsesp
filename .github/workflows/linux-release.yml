@@ -1,7 +1,7 @@
 # Linux release: one tar.gz holding a VST3 bundle for x86_64 + aarch64 (see
 # tools/prepare_linux_installer). Started by hand: Actions > Linux release >
-# Run workflow, on the release tag. The archive and its .sha256 are the
-# run's artifacts (not zipped), to download and host.
+# Run workflow, on the release branch or tag. The archive and its .sha256
+# are in the linux-release artifact.
 name: Linux release
 
 on:
@@ -57,13 +57,21 @@ jobs:
       - name: Merge and archive
         id: package
         run: tools/prepare_linux_installer package dist/linux/in
+      - name: Test the packaged installer
+        env:
+          PACKAGE_NAME: ${{ steps.package.outputs.name }}
+        run: |
+          set -euo pipefail
+          workspace="$(mktemp -d)"
+          trap 'rm -rf "$workspace"' EXIT
+          tar -xzf "dist/linux/$PACKAGE_NAME.tar.gz" -C "$workspace"
+          HOME="$workspace/home" "$workspace/$PACKAGE_NAME/install.sh"
+          installed=("$workspace/home/.vst3/"*.vst3/Contents/x86_64-linux/*.so)
+          [[ ${#installed[@]} == 1 && -x "${installed[0]}" ]]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: dist/linux/${{ steps.package.outputs.name }}.tar.gz
-          archive: false
-          if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: dist/linux/${{ steps.package.outputs.name }}.tar.gz.sha256
-          archive: false
+          name: linux-release
+          path: |
+            dist/linux/${{ steps.package.outputs.name }}.tar.gz
+            dist/linux/${{ steps.package.outputs.name }}.tar.gz.sha256
           if-no-files-found: error

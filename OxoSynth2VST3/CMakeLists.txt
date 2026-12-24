@@ -274,6 +274,11 @@ set_target_properties(OxoSynth2VST3 PROPERTIES
 # found at run time by EditorCore/Storage.hpp FactoryRoot). The AUv2 nests
 # this bundle, so it carries the bank too. build_vst3.sh empties the built
 # folder first (Xcode's copy phase never deletes a removed patch).
+smtg_target_add_plugin_resources(OxoSynth2VST3
+    RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/tuning-library/LICENSE.md"
+    OUTPUT_SUBDIRECTORY "Licenses")
+smtg_target_add_plugin_resources(OxoSynth2VST3
+    RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/MTS-ESP/LICENSE" OUTPUT_SUBDIRECTORY "Licenses/MTS-ESP")
 file(GLOB OXO_FACTORY_PATCHES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../Shared/Resources/Synth2 Factory/*.sy1")
 smtg_target_add_plugin_resources(OxoSynth2VST3 RESOURCES ${OXO_FACTORY_PATCHES} OUTPUT_SUBDIRECTORY "Synth2 Factory")
 # The starter banks, copied ONCE into the user's library by the plugin

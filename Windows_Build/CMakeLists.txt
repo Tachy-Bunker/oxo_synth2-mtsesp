@@ -93,6 +93,11 @@ target_include_directories(OxoSynth2VST3 PRIVATE
 target_link_libraries(OxoSynth2VST3 PRIVATE sdk zlibstatic shell32 ole32 gdiplus user32 gdi32 comdlg32 winhttp)
 
 # Match the original plugin's bundled factory and starter banks (unaltered).
+smtg_target_add_plugin_resources(OxoSynth2VST3
+    RESOURCES "${OXO_ROOT}/LICENSE" "${OXO_ROOT}/third_party/tuning-library/LICENSE.md"
+    OUTPUT_SUBDIRECTORY "Licenses")
+smtg_target_add_plugin_resources(OxoSynth2VST3
+    RESOURCES "${OXO_ROOT}/third_party/MTS-ESP/LICENSE" OUTPUT_SUBDIRECTORY "Licenses/MTS-ESP")
 file(GLOB OXO_FACTORY_PATCHES CONFIGURE_DEPENDS "${OXO_ROOT}/Shared/Resources/Synth2 Factory/*.sy1")
 smtg_target_add_plugin_resources(OxoSynth2VST3 RESOURCES ${OXO_FACTORY_PATCHES}
     OUTPUT_SUBDIRECTORY "Synth2 Factory")

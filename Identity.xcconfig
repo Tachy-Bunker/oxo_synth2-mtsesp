@@ -11,45 +11,45 @@
 // .sy1 format. Leave them, so forks stay state- and patch-compatible.
 
 // Display / bundle name (mac: "<name>.component", "<name without spaces>.vst3").
-OXO_PRODUCT_NAME = Oxo Synth2
-OXO_VENDOR = Oxo
-OXO_VENDOR_WEBSITE = oxo-music.com
-OXO_VENDOR_EMAIL = contact@oxo-music.com
+OXO_PRODUCT_NAME = Synth2 MTS-ESP
+OXO_VENDOR = Tachy-Bunker
+OXO_VENDOR_WEBSITE = github.com/Tachy-Bunker/oxo_synth2-mtsesp
+OXO_VENDOR_EMAIL = 76756269+Tachy-Bunker@users.noreply.github.com
 
 // Menu "Check for updates" (mac plugin): this product's slug in
 // https://<OXO_VENDOR_WEBSITE>/releases.json (oxo-music.com's
 // config/releases.yml). A fork empties it: no menu entry.
-OXO_UPDATE_PRODUCT = oxo_synth2
+OXO_UPDATE_PRODUCT =
 
 // Bundle IDs derive from it: mac .vst3 / .audiounit, iPad app = as is,
 // appex = .AudioUnit.
-OXO_BUNDLE_ID = com.oxo.music.oxosynth2
-OXO_APP_GROUP = group.com.oxo.music.oxosynth2
+OXO_BUNDLE_ID = io.github.tachy-bunker.synth2mtsesp
+OXO_APP_GROUP = group.io.github.tachy-bunker.synth2mtsesp
 
 // Audio Unit (AUv2 wrapper on mac + AUv3 on iPad): 4-char codes. Apple
 // reserves all-lowercase manufacturer codes.
-OXO_AU_MANUFACTURER = OXOM
-OXO_AU_SUBTYPE = OXS2
-OXO_AU_NAME = Oxo: Oxo Synth2
+OXO_AU_MANUFACTURER = TaBk
+OXO_AU_SUBTYPE = S2MT
+OXO_AU_NAME = Tachy-Bunker: Synth2 MTS-ESP
 
 // VST3 class IDs: 4 x 32-bit hex words each. Generate fresh ones for a fork
 // (e.g. `uuidgen | tr -d - | sed 's/.\{8\}/& /g'`).
-OXO_VST3_PROCESSOR_UID = 496633A0 14184A63 B4CBB0DE 2D34B5B6
-OXO_VST3_CONTROLLER_UID = 6373C508 18B14394 A4CBB4EF 2C6F6E28
+OXO_VST3_PROCESSOR_UID = C940B5B8 C5574800 99BFAACB 3E4A56C1
+OXO_VST3_CONTROLLER_UID = 6B5625CC 3B2D4C98 833144BC 991F9390
 
 // Mac per-user folders: settings (~/Library/Application Support/<this>) and
 // the bank library (~/Music/<this>). iPad keeps them in its sandbox.
-OXO_DATA_FOLDER = Oxo Music/Oxo Synth2
-OXO_LIBRARY_FOLDER = Oxo Music/Oxo Synth2
+OXO_DATA_FOLDER = Tachy-Bunker/Synth2 MTS-ESP
+OXO_LIBRARY_FOLDER = Tachy-Bunker/Synth2 MTS-ESP
 
 // Version (VST3, AUv2, iPad app + extension). The AU's integer `version`
 // (AudioComponents): the AUv2's is derived by CMake, the iPad
 // OxoSynth2AudioUnit/Info.plist one is set by hand next to it.
 MARKETING_VERSION = 1.1.11
-CURRENT_PROJECT_VERSION = 21
+CURRENT_PROJECT_VERSION = 1
 
 // Apple signing team (iPad). Override without touching this file in a
 // gitignored Identity.local.xcconfig (any key above too).
-DEVELOPMENT_TEAM = 29G4VSKS8V
+DEVELOPMENT_TEAM =
 
 #include? "Identity.local.xcconfig"

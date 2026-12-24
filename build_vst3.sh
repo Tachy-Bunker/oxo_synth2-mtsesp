@@ -16,7 +16,7 @@ PLUGIN_DST_DIR="$HOME/Library/Audio/Plug-Ins/VST3"
 # install it ourselves (same as oxo_simple).
 AUV2_SRC="$BUILD_DIR/VST3/Release/$PRODUCT_NAME.component"
 AUV2_DST_DIR="$HOME/Library/Audio/Plug-Ins/Components"
-export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
 # --no-install: build only, leave ~/Library alone (tools/prepare_mac_installer:
 # a ~/Library copy beside the pkg's /Library one = two plug-ins, same UIDs).

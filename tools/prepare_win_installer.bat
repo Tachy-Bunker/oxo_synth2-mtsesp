@@ -2,7 +2,7 @@
 rem ===========================================================================
 rem  Builds the Windows distribution: the VST3 bundle in one Inno Setup
 rem  installer .exe, plus the .zip that actually gets hosted (that exe +
-rem  README.pdf + the raw bundle). On the Windows machine, from anywhere:
+rem  README.txt + the raw bundle). On the Windows machine, from anywhere:
 rem
 rem    tools\prepare_win_installer.bat [--skip-build] [--skip-validator]
 rem                                    [--msvc] [--dynamic-crt] [--no-pause]
@@ -50,7 +50,7 @@ rem  CURRENT_PROJECT_VERSION.
 rem
 rem  SIGNING is env-driven and OPTIONAL (Windows has no notarization; the
 rem  equivalent is Authenticode). Unsigned, SmartScreen shows "Windows
-rem  protected your PC" (More info > Run anyway, see README.pdf):
+rem  protected your PC" (More info > Run anyway, see README.txt):
 rem
 rem    set OXO_WIN_SIGN_SHA1=<cert thumbprint in the Windows cert store>
 rem      ...or...
@@ -230,17 +230,16 @@ call :sign "%INSTALLER%" || goto fail
 rem --------------------------------------------------------------- 7. zip
 rem BOTH ship: the exe is what the user runs, the zip is the download. It
 rem wraps the exe for the places that refuse a bare .exe (mail gateways,
-rem stricter browser warnings) and carries what an exe cannot: README.pdf
-rem (walks through the SmartScreen screen of an unsigned exe) and the raw
+rem stricter browser warnings) and carries the README and the raw
 rem bundle for a manual install (copying a folder never triggers
 rem SmartScreen; works thanks to the static CRT). Zipped AFTER signing.
-if not exist "%RES_DIR%\README.pdf" (set "REASON=missing %RES_DIR%\README.pdf (it ships in the zip)" & goto fail)
+if not exist "%RES_DIR%\README.txt" (set "REASON=missing %RES_DIR%\README.txt (it ships in the zip)" & goto fail)
 set "ZIP=%DIST_DIR%\%OUT_NAME%.zip"
 set "PAYLOAD=%DIST_DIR%\%OUT_NAME%"
-echo ==^> Zipping installer + README.pdf + %BUNDLE%
+echo ==^> Zipping installer + README.txt + %BUNDLE%
 mkdir "%PAYLOAD%" || (set "REASON=cannot create %PAYLOAD%" & goto fail)
 copy /y "%INSTALLER%" "%PAYLOAD%\" >nul || (set "REASON=zip payload copy failed (exe)" & goto fail)
-copy /y "%RES_DIR%\README.pdf" "%PAYLOAD%\" >nul || (set "REASON=zip payload copy failed (pdf)" & goto fail)
+copy /y "%RES_DIR%\README.txt" "%PAYLOAD%\" >nul || (set "REASON=zip payload copy failed (README)" & goto fail)
 rem From the STAGED bundle: what the validator passed and the installer
 rem packs, with the signed dll.
 robocopy "%STAGED%" "%PAYLOAD%\%BUNDLE%" /MIR /XF .DS_Store /NFL /NDL /NJH /NJS /NP >nul

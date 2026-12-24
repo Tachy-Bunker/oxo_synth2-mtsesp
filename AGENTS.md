@@ -167,7 +167,7 @@ by CMake (major*65536 + minor*256 + patch, 65536 = 1.0); the iPad plist
 - `tools/prepare_linux_installer`, `tools/linux_installer/` (`install.sh`,
   `README.txt`), `.github/workflows/linux-release.yml` — Linux tar.gz.
 - `tools/prepare_win_installer.bat`, `tools/win_installer/` (`synth2.iss`,
-  `README.pdf`), `.github/workflows/windows-release.yml` — Windows exe +
+  `README.txt`), `.github/workflows/windows-release.yml` — Windows exe +
   zip. `tools/win_check/` — mingw compile check of the Windows sources.
 - `reference/meta/` — committed measurements (params.json, nativemap.txt,
   the tables' sources). `reference/renders/` + `reference/derived/`
@@ -494,7 +494,7 @@ by CMake (major*65536 + minor*256 + patch, 65536 = 1.0); the iPad plist
   [--skip-validator] [--msvc] [--dynamic-crt] [--no-pause]` on Windows (+
   Inno Setup 6.3+, `winget install JRSoftware.InnoSetup`) →
   `dist\win\<Product>-<ver>-<build>-Windows-x64.{exe,zip}` (zip = exe +
-  `tools/win_installer/README.pdf` (SmartScreen walkthrough) + the raw
+  `tools/win_installer/README.txt` (SmartScreen walkthrough) + the raw
   bundle). Built with CLANG-CL (`-T ClangCL`, the engine's CPU above;
   `--msvc` = MSVC, not for a release). Own build dir
   `Windows_Build\build-dist-clang` (`--msvc`: `build-dist`; every
