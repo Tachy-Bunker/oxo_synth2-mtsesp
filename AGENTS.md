@@ -107,6 +107,16 @@ by CMake (major*65536 + minor*256 + patch, 65536 = 1.0); the iPad plist
   `EngineCoreTests/ThemesTests.cpp` PARSES the Swift file, so a key or a
   factory theme changed on one side only fails the tests).
 - `EngineCoreTests/` — `make -C EngineCoreTests test`.
+- `EngineCore/Synth.hpp` retains key and channel through the
+  voice allocator and arp. `EditorCore/Tuning.hpp` builds Scala tables off the
+  audio thread. `TuningRuntime.hpp` gives the desktop MTS-ESP source priority,
+  falls back to the instance's local table, and publishes tuning changes at
+  render boundaries. iPad uses the Scala path. The v4 session's `oxo.tuning`
+  line embeds both Scala files and the reconnect setting.
+  `third_party/MTS-ESP` vendors ODDSound's client at
+  `f214739b8832e7f297cb9970d0c0efbf783f1462`.
+  `third_party/tuning-library` vendors the Surge Synth Team's parser at
+  `fce2d895f1a9c7a5d1a447db25a6eb1a9a3a62ed`.
 - `OxoSynth2VST3/` — processor / controller / entry / editor view, CMake
   (SDK + AUv2 wrapper with the auwrapper.mm patches, Swift
   static lib `OxoSynth2Editor`, links zlib).

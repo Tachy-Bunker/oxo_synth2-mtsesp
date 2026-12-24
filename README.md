@@ -30,6 +30,12 @@ Official builds are published on the Oxo Music website:
 
 Thanks to [sl23](https://github.com/sl2365) for the Windows version and [Eufex](https://github.com/eufex) for the Linux version.
 
+## Microtuning
+
+Click **Microtuning** in the title bar to load a Scala scale (`.scl`) and, optionally, a keyboard mapping (`.kbm`). A project saves the imported files with each instance. Clear the Scala tuning to return to 12-tone equal temperament.
+
+On desktop, Synth2 automatically follows an [MTS-ESP source](https://oddsound.com/mtsespsuite.php) when one is available and displays **MTS-ESP connected**. Click the status to disable automatic connection for that instance. The instance uses its saved Scala tuning whenever it is disconnected. MIDI notes and arpeggiator steps use the sending channel's tuning table, while the synth's controls remain shared across channels. On iPad, the microtuning dialog offers Scala import.
+
 ## Relationship to Synth1
 
 Synth2 is an independent recreation of Synth1 by Daichi Laboratory. It is

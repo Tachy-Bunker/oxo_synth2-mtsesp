@@ -168,7 +168,11 @@ void DesktopEditor::chooseFile(FileDialog kind,std::function<void(const std::wst
     dialog.hwndOwner=window_;
     dialog.lpstrFile=file;
     dialog.nMaxFile=4096;
-    if(kind==FileDialog::ImportFile) {
+    if(kind==FileDialog::ScalaScale || kind==FileDialog::ScalaMapping) {
+        dialog.lpstrFilter=kind==FileDialog::ScalaScale ? L"Scala scale (*.scl)\0*.scl\0" :
+                                                        L"Scala keyboard mapping (*.kbm)\0*.kbm\0";
+        dialog.Flags=OFN_EXPLORER|OFN_PATHMUSTEXIST|OFN_FILEMUSTEXIST;
+    } else if(kind==FileDialog::ImportFile) {
         dialog.lpstrFilter=L"Synth1 presets / ZIP banks (*.sy1;*.zip)\0*.sy1;*.zip\0All files (*.*)\0*.*\0";
         dialog.Flags=OFN_EXPLORER|OFN_PATHMUSTEXIST|OFN_FILEMUSTEXIST;
     } else {

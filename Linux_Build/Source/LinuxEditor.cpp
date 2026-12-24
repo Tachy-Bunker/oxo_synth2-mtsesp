@@ -317,6 +317,12 @@ void DesktopEditor::askText(const wchar_t* title,const wchar_t* label,const std:
 }
 void DesktopEditor::chooseFile(FileDialog kind,std::function<void(const std::wstring&)> then) {
     switch(kind) {
+    case FileDialog::ScalaScale:
+        dialogs_.OpenFile("Load Scala scale","Scala scale","*.scl *.SCL",wideThen(std::move(then)));
+        break;
+    case FileDialog::ScalaMapping:
+        dialogs_.OpenFile("Load Scala keyboard mapping","Scala keyboard mapping","*.kbm *.KBM",wideThen(std::move(then)));
+        break;
     case FileDialog::ImportFile:
         dialogs_.OpenFile("Import Synth1 presets","Synth1 presets / ZIP banks","*.sy1 *.SY1 *.zip *.ZIP",wideThen(std::move(then)));
         break;
