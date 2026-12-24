@@ -87,9 +87,16 @@ public:
         playing_ = playing;
     }
 
-    void NoteOn(int key, int velocity) {
-        if (velocity <= 0) return NoteOff(key);
-        key &= 127;
+    // Returns a pitch in MIDI semitones, or NaN for a filtered note-on.
+    using NoteTuning = double (*)(void *, int note, int channel, bool noteOn);
+    void SetNoteTuning(void *context, NoteTuning tuning) {
+        tuningContext_ = context;
+        noteTuning_ = tuning;
+    }
+
+    void NoteOn(int key, int velocity, int channel = 0) {
+        if (velocity <= 0) return NoteOff(key, channel);
+        key = NoteId(key, channel);
         keyDown_[key] = true;
         keyVelocity_[key] = uint8_t(std::clamp(velocity, 1, 127));
         sustained_[key] = false;
@@ -100,15 +107,18 @@ public:
         // round-robin slot. Mono / legato keep the arrival order (last note
         // wins, measured). Queued until the next render or other event.
         if (values_[kPlayMode] != 0 || noteOnCount_ == int(noteOns_.size())) FlushNoteOns();
-        if (values_[kPlayMode] != 0) return VoiceNoteOn(key, velocity);
-        noteOns_[size_t(noteOnCount_++)] = {uint8_t(key), uint8_t(keyVelocity_[key])};
+        if (values_[kPlayMode] != 0) {
+            VoiceNoteOn(key, velocity);
+            return;
+        }
+        noteOns_[size_t(noteOnCount_++)] = {key, keyVelocity_[key]};
     }
 
     // Sustain pedal (CC 64): a key released while the pedal is down is held
     // (arpeggiator included) until the pedal comes up.
-    void NoteOff(int key) {
+    void NoteOff(int key, int channel = 0) {
         FlushNoteOns();
-        key &= 127;
+        key = NoteId(key, channel);
         keyDown_[key] = false;
         if (sustain_) {
             sustained_[key] = true;
@@ -121,7 +131,7 @@ public:
         if (sustain_ == down) return;
         sustain_ = down;
         if (down) return;
-        for (int k = 0; k < 128; ++k)
+        for (int k = 0; k < kNoteIds; ++k)
             if (sustained_[k]) {
                 sustained_[k] = false;
                 if (!keyDown_[k]) ReleaseKey(k);
@@ -129,6 +139,18 @@ public:
     }
 
 private:
+    // Key-major ordering preserves the arp's key order across MIDI channels.
+    static constexpr int kMidiChannels = 16, kNoteIds = 128 * kMidiChannels;
+    static constexpr int NoteId(int note, int channel) {
+        return (note & 127) * kMidiChannels + std::clamp(channel, 0, kMidiChannels - 1);
+    }
+    double Pitch(int key, bool noteOn = false) const {
+        const int note = key / kMidiChannels;
+        if (noteTuning_ && note < 128)
+            return noteTuning_(tuningContext_, note, key % kMidiChannels, noteOn);
+        return note;
+    }
+
     // A patch change switched the arp while keys are down (the browser keeps
     // notes playing): on = the held keys become the arp's (it arpeggiates
     // them), off = the arp's keys play their own voices again. Without this
@@ -145,7 +167,7 @@ private:
             for (Voice &v : voices_)
                 if (v.Active() && v.Gate()) v.Release();
             heldCount_ = 0;
-            for (int k = 0; k < 128; ++k)
+            for (int k = 0; k < kNoteIds; ++k)
                 if (keyDown_[k] || sustained_[k]) ArpNoteOn(k, keyVelocity_[k]);
             return;
         }
@@ -174,7 +196,9 @@ private:
 
     // (measured) key sync restarts the LFOs when no key was held; arp steps
     // (`keySync` false) never do, the key starting the arp phrase does.
-    void VoiceNoteOn(int key, int velocity, bool keySync = true) {
+    bool VoiceNoteOn(int key, int velocity, bool keySync = true) {
+        const double pitch = Pitch(key, true);
+        if (!std::isfinite(pitch)) return false;
         bool anyGate = false;
         for (const Voice &v : voices_) anyGate |= v.Active() && v.Gate();
         if (keySync && !anyGate) KeySyncRestart();
@@ -192,9 +216,9 @@ private:
             if (anyGate) {
                 const bool glide = porta && (!values_[kPortaAuto] || legatoPlay);
                 for (Voice &v : voices_)
-                    if (v.Active()) v.ChangeNote(key, velocity, mode == 1, glide);
+                    if (v.Active()) v.ChangeNote(key, pitch, velocity, mode == 1, glide);
                 if (mode == 1) RetriggerPhases();
-                return;
+                return true;
             }
         } else {
             // (measured, poly) a key pressed again while held: its voice (stack)
@@ -211,8 +235,8 @@ private:
             // last (= its first ones, see NoteOn) find no voice and are dropped,
             // voices started in the same sub-block are never stolen
             Voice *v = mode != 0 ? &MonoVoice(0) : AllocateVoice(true);
-            if (v) v->Start(key, velocity, glide, values_, now_);
-            return;
+            if (v) v->Start(key, pitch, velocity, glide, values_, now_);
+            return true;
         }
         // (measured) unison: N voices evenly over +-D cents, pan spread
         // (64 = mono, 0/127 = hard opposite), odd voices shifted by pitch - 24.
@@ -239,9 +263,10 @@ private:
             Voice &v = *slot;
             const int i = lastVoice_ % n;
             const double t = n > 1 ? 2.0 * i / (n - 1) - 1.0 : 0.0;
-            v.Start(key, velocity, glide, values_, age, t * d, t * spread,
+            v.Start(key, pitch, velocity, glide, values_, age, t * d, t * spread,
                     (i & 1) ? values_[kUnisonPitch] - 24 : 0, k, shift);
         }
+        return true;
     }
 
     // (measured, check_unison.py) a mono retrigger restarts the oscillator
@@ -266,10 +291,11 @@ private:
                 // (measured, measure_mono.py) mono retriggers the envelopes here
                 // (velocity of the last note kept), legato does not
                 const int back = held_[n - 1];
+                const double pitch = Pitch(back);
                 bool changed = false;
                 for (Voice &v : voices_)
                     if (v.Active() && v.Note() == key) {
-                        v.ChangeNote(back, -1, values_[kPlayMode] == 1, values_[kPortaTime] > 0);
+                        v.ChangeNote(back, pitch, -1, values_[kPlayMode] == 1, values_[kPortaTime] > 0);
                         changed = true;
                     }
                 if (changed && values_[kPlayMode] == 1) RetriggerPhases();
@@ -326,7 +352,7 @@ private:
                 arpStep_ = std::clamp(arpStep_ + arpDir_, 0, total - 1);
             }
         }
-        return arpKeys_[arpStep_ % arpCount_] + 12 * (arpStep_ / arpCount_);
+        return arpKeys_[arpStep_ % arpCount_] + 12 * kMidiChannels * (arpStep_ / arpCount_);
     }
     // Samples until the next arp event (step or gate-off), INT_MAX if idle.
     int ArpAdvance(int elapsed) {
@@ -344,8 +370,8 @@ private:
             arpAccum_ -= stepSamples;
             if (arpPlaying_ >= 0) VoiceNoteOff(arpPlaying_);
             arpPlaying_ = ArpNextKey();
-            if (values_[kArpGate] > 0) VoiceNoteOn(arpPlaying_, arpVelocity_, false); // (measured) gate 0 = silent
-            else arpPlaying_ = -1;
+            // (measured) gate 0 = silent. Unmapped steps keep their timing.
+            if (values_[kArpGate] == 0 || !VoiceNoteOn(arpPlaying_, arpVelocity_, false)) arpPlaying_ = -1;
             arpCountdown_ += stepSamples;
             arpGateCountdown_ = std::max(1, int(stepSamples * values_[kArpGate] / 127.0));
         }
@@ -378,14 +404,14 @@ public:
     // arp state forgotten (a stuck note can't survive it).
     void Panic() {
         AllNotesOff(true);
-        keyDown_.fill(false);
+        keyDown_.reset();
         sustain_ = false;
     }
 
     void AllNotesOff(bool immediate) {
         noteOnCount_ = 0;
         for (Voice &v : voices_) immediate ? v.Kill() : v.Release();
-        sustained_.fill(false);
+        sustained_.reset();
         heldCount_ = 0;
         arpCount_ = 0;
         arpPlaying_ = -1;
@@ -418,8 +444,8 @@ public:
         pressure_ = 0;
         cc_.fill(0);
         sustain_ = false;
-        sustained_.fill(false);
-        keyDown_.fill(false);
+        sustained_.reset();
+        keyDown_.reset();
         ApplyRouting();
     }
 
@@ -482,9 +508,12 @@ public:
             // the gain knob: in the voices while still (as without a glide),
             // here on their mix while it glides (one ramp for all voices)
             const bool gainMoving = gain.step != 0;
-            for (Voice &v : voices_)
+            for (Voice &v : voices_) {
+                if (!v.Active()) continue;
+                if (noteTuning_) v.Retune(Pitch(v.Note()));
                 v.Render(left + pos, right + pos, n, blockPos_ + pos, blockEnd_, values_, bendSemis, lfo, lfoSteps, cutoff,
                          gainMoving ? 1.0 : gain.start);
+            }
             for (int i = 0; i < n && gainMoving; ++i) {
                 const double g = gain.start + gain.step * i;
                 left[pos + i] = float(left[pos + i] * g), right[pos + i] = float(right[pos + i] * g);
@@ -698,11 +727,13 @@ private:
     std::array<int, 128> cc_{};
     int pressure_ = 0;
     bool sustain_ = false;
-    std::array<bool, 128> keyDown_{}, sustained_{};
-    std::array<uint8_t, 128> keyVelocity_{};
+    std::bitset<kNoteIds> keyDown_{}, sustained_{};
+    std::array<uint8_t, kNoteIds> keyVelocity_{};
+    void *tuningContext_ = nullptr;
+    NoteTuning noteTuning_ = nullptr;
     std::array<Voice, kMaxVoices> voices_{};
     int lastVoice_ = -1; // round robin
-    std::array<std::pair<uint8_t, uint8_t>, 32> noteOns_{}; // poly note ons of this sub-block (key, velocity)
+    std::array<std::pair<int, uint8_t>, 32> noteOns_{}; // poly note ons of this sub-block (key, velocity)
     int noteOnCount_ = 0;
     Glide cutoff_{double(kParams[kFilterFreq].def)}, gain_{double(tables::kAmpGain[kParams[kAmpGain].def])}; // knob glides
     bool heard_ = false; // a voice sounded at the end of the last Render (gain glide)

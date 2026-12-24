@@ -109,12 +109,12 @@ public:
     // detuneCents / pan (-1..1) / pitchSemis / unisonIndex (k-th voice
     // started) + unisonShift (phase knob / 127): this voice's place in a
     // unison stack.
-    void Start(int note, int velocity, bool glide, const PatchValues &p, uint64_t age,
+    void Start(int note, double pitch, int velocity, bool glide, const PatchValues &p, uint64_t age,
                double detuneCents = 0, double pan = 0, double pitchSemis = 0, int unisonIndex = 0,
                double unisonShift = 0) {
         unisonSemis_ = detuneCents / 100.0 + pitchSemis;
         unisonPan_ = pan;
-        SetNote(note, glide);
+        SetNote(note, pitch, glide);
         velocity_ = velocity;
         age_ = age;
         gate_ = true;
@@ -181,8 +181,8 @@ public:
     }
 
     // Mono / legato note change on a sounding voice.
-    void ChangeNote(int note, int velocity, bool retrigger, bool glide) {
-        SetNote(note, glide);
+    void ChangeNote(int note, double pitch, int velocity, bool retrigger, bool glide) {
+        SetNote(note, pitch, glide);
         gate_ = true;
         if (retrigger) {
             if (velocity >= 0) velocity_ = velocity; // < 0: keep the current one
@@ -190,6 +190,13 @@ public:
             filterEnv_.Trigger();
             modEnv_.Trigger();
         }
+    }
+
+    // Follow live tuning. A voice that is already gliding keeps its current
+    // pitch and moves towards the updated destination.
+    void Retune(double pitch) {
+        if (glide_ == pitch_) glide_ = pitch;
+        pitch_ = pitch;
     }
 
     void Release() {
@@ -223,10 +230,10 @@ public:
                 double bendSemis, const double *const lfo[2], const int32_t *const lfoSteps[2], KnobRamp cutoff,
                 double gain) {
         if (!Active()) return;
-        if (p[kPortaTime] <= 0) glide_ = note_;
+        if (p[kPortaTime] <= 0) glide_ = pitch_;
         // (measured, measure_porta.py) a glide moves every 16 samples
         for (int off = 0; off < frames;) {
-            const bool gliding = glide_ != note_;
+            const bool gliding = glide_ != pitch_;
             const int n = std::min(gliding ? std::min(frames - off, glideTick_) : frames - off, kMaxChunk);
             const double *at[2] = {lfo[0] ? lfo[0] + off : nullptr, lfo[1] ? lfo[1] + off : nullptr};
             const int32_t *stepsAt[2] = {lfoSteps[0] ? lfoSteps[0] + off : nullptr, lfoSteps[1] ? lfoSteps[1] + off : nullptr};
@@ -235,9 +242,9 @@ public:
             if (gliding && (glideTick_ -= n) == 0) {
                 glideTick_ = 16;
                 // r -> r * a - E * (1 - a): exponential, aimed E past the target (lands)
-                const double r = glide_ - note_, a = std::exp(-16.0 / (tables::kPortaTau[p[kPortaTime]] * sampleRate_));
+                const double r = glide_ - pitch_, a = std::exp(-16.0 / (tables::kPortaTau[p[kPortaTime]] * sampleRate_));
                 const double rest = std::max(std::abs(r) * a - glideAim_ * (1 - a), 0.0);
-                glide_ = note_ + (r < 0 ? -rest : rest);
+                glide_ = pitch_ + (r < 0 ? -rest : rest);
             }
         }
     }
@@ -320,8 +327,8 @@ private:
         // ---- per-block parameters ----
         const double tuneSemis = tables::kFineCents[p[kOscFineTune]] / 100.0;
         // (measured) a glide plays in 1/128-octave steps: target + ceil(r / step)
-        const double gap = glide_ - note_;
-        const double played = note_ + (gap < 0 ? -1 : 1) * kGlideStep * std::ceil(std::abs(gap) / kGlideStep - 1e-9);
+        const double gap = glide_ - pitch_;
+        const double played = pitch_ + (gap < 0 ? -1 : 1) * kGlideStep * std::ceil(std::abs(gap) / kGlideStep - 1e-9);
         // bend + LFO pitch: added per sample, in whole steps (PitchRatio)
         const double base = played + p[kOscKeyShift] + tuneSemis + unisonSemis_;
         const double f1 = NoteHz(base);
@@ -369,7 +376,7 @@ private:
         // (env 0) to the env-1 TARGET clamped to [-2, 125]: a target beyond
         // the top still moves the cutoff over the whole attack / decay.
         const int filterType = p[kFilterType], filterRes = p[kFilterRes];
-        const double cutoffBase = cutoffKnob + tables::kKbdTrack[p[kFilterKbdTrack]] * (note_ - 48) * (12.624 / 12.0);
+        const double cutoffBase = cutoffKnob + tables::kKbdTrack[p[kFilterKbdTrack]] * (pitch_ - 48) * (12.624 / 12.0);
         const double envDepth = (p[kFilterAmount] - 64) * 1.984 *
                                 (p[kFilterVelSwitch] ? tables::kFilterVelScale[velocity_] : 1.0);
 
@@ -875,10 +882,11 @@ private:
         }
     };
 
-    void SetNote(int note, bool glide) {
+    void SetNote(int note, double pitch, bool glide) {
         note_ = note;
-        if (!glide) glide_ = note;
-        glideAim_ = kGlideAim * std::abs(glide_ - note);
+        pitch_ = pitch;
+        if (!glide) glide_ = pitch;
+        glideAim_ = kGlideAim * std::abs(glide_ - pitch);
         glideTick_ = 16;
     }
 
@@ -889,6 +897,7 @@ private:
     Adsr modEnv_;
     VoiceFilter filter_;
     int note_ = 0, velocity_ = 0;
+    double pitch_ = 0;
     double unisonSemis_ = 0, unisonPan_ = 0, unisonShift_ = 0;
     int unisonIndex_ = 0;
     double glide_ = 0; // gliding pitch (semis); (measured) a never-used voice starts from note 0
