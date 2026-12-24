@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <fstream>
 #include <string>
+#include <string_view>
 
 namespace oxo {
 
@@ -369,7 +370,9 @@ public:
         h.setTuningAutoConnect = [](void *c, int32_t on) { C(c)->SetTuningAutoConnect(on != 0); };
         h.loadTuningFile = [](void *c, const char *p, int32_t mapping) {
             if (!p) return int32_t(0);
-            return int32_t(C(c)->LoadTuningFile(std::filesystem::u8path(p), mapping != 0));
+            const std::string_view bytes(p);
+            const std::u8string path(bytes.begin(), bytes.end());
+            return int32_t(C(c)->LoadTuningFile(std::filesystem::path(path), mapping != 0));
         };
         h.clearTuning = [](void *c, int32_t mapping) { C(c)->ClearTuning(mapping != 0); };
         return h;
