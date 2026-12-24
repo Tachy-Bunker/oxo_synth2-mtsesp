@@ -111,6 +111,9 @@ struct BottomBar: View {
             Divider()
             Button(model.learnActive ? "Exit MIDI Learn" : "MIDI Learn") { model.toggleLearn() }
             Toggle("Program change", isOn: $model.programChange)
+            if model.mtsEsp != nil {
+                Toggle("MTS-ESP", isOn: Binding(get: { model.mtsEsp ?? false }, set: model.setMtsEsp))
+            }
             Button("All notes off") { model.allNotesOff() }
             Divider()
             // = the logo menu's two columns (sizes: only where the editor
@@ -792,8 +795,6 @@ struct FileActions: ViewModifier {
                     let scoped = url.startAccessingSecurityScopedResource()
                     model.loadFile(url.path)
                     if scoped { url.stopAccessingSecurityScopedResource() }
-                } else if case let .loadTuning(mapping) = importAction, let url = urls.first {
-                    model.loadTuning(url, mapping: mapping)
                 } else if case let .exportBank(id) = importAction {
                     if let dir = urls.first { model.exportBank(id: id, to: dir) }
                 } else {
@@ -830,10 +831,6 @@ struct FileActions: ViewModifier {
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [sy1Type]
             if panel.runModal() == .OK, let url = panel.url { model.loadFile(url.path) }
-        case .loadTuning(let mapping):
-            let panel = NSOpenPanel()
-            panel.allowedContentTypes = [UTType(filenameExtension: mapping ? "kbm" : "scl") ?? .plainText]
-            if panel.runModal() == .OK, let url = panel.url { model.loadTuning(url, mapping: mapping) }
         case .savePatch:
             let panel = NSSavePanel()
             panel.allowedContentTypes = [sy1Type]
@@ -858,8 +855,6 @@ struct FileActions: ViewModifier {
     private var importTypes: [UTType] {
         switch importAction {
         case .loadPatch: return [sy1Type, .data]
-        case .loadTuning(let mapping):
-            return [UTType(filenameExtension: mapping ? "kbm" : "scl") ?? .plainText, .data]
         case .importFolder, .exportBank: return [.folder]
         default: return [.zip, sy1Type, .data]
         }
@@ -867,7 +862,7 @@ struct FileActions: ViewModifier {
 
     private func present(_ action: FileAction) {
         switch action {
-        case .importBanks, .importFolder, .loadPatch, .exportBank, .loadTuning:
+        case .importBanks, .importFolder, .loadPatch, .exportBank:
             importAction = action
             importing = true
         case .savePatch:

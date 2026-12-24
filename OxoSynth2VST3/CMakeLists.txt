@@ -124,7 +124,6 @@ set_source_files_properties(source/OxoSynth2EditorView.mm source/OxoSynth2Trash.
 # Repo root on the include path: EngineCore/ headers resolve as
 # "EngineCore/...", like every Oxo target.
 target_include_directories(OxoSynth2VST3 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${OXO_GENERATED_DIR}")
-target_compile_definitions(OxoSynth2VST3 PRIVATE OXO_MTS_ESP=1)
 target_compile_options(OxoSynth2VST3 PRIVATE $<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-std=c++20>)
 target_link_libraries(OxoSynth2VST3 PRIVATE sdk OxoSynth2Editor z
     "-framework AppKit"

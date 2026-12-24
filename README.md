@@ -30,11 +30,11 @@ Official builds are published on the Oxo Music website:
 
 Thanks to [sl23](https://github.com/sl2365) for the Windows version and [Eufex](https://github.com/eufex) for the Linux version.
 
-## Microtuning
+## MTS-ESP
 
-Click **Microtuning** in the title bar to load a Scala scale (`.scl`) and, optionally, a keyboard mapping (`.kbm`). A project saves the imported files with each instance. Clear the Scala tuning to return to 12-tone equal temperament.
+On desktop, enable **Menu → MTS-ESP** to follow a running MTS-ESP source. Synth2 uses the note's incoming MIDI channel for tuning, including arpeggiator output. Without a source, notes use 12-tone equal temperament.
 
-On desktop, Synth2 automatically follows an [MTS-ESP source](https://oddsound.com/mtsespsuite.php) when one is available and displays **MTS-ESP connected**. Click the status to disable automatic connection for that instance. The instance uses its saved Scala tuning whenever it is disconnected. MIDI notes and arpeggiator steps use the sending channel's tuning table, while the synth's controls remain shared across channels. On iPad, the microtuning dialog offers Scala import.
+The toggle starts off on fresh installs. Changing it sets the default for new instances. DAW projects save it per instance and older projects open with it off.
 
 ## Relationship to Synth1
 

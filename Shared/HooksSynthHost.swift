@@ -59,16 +59,15 @@ final class HooksSynthHost: SynthHost {
         get { h.programChange(h.ctx) != 0 }
         set { h.setProgramChange(h.ctx, newValue ? 1 : 0) }
     }
+    var mtsEsp: Bool? {
+        let value = h.mtsEsp(h.ctx)
+        return value < 0 ? nil : value != 0
+    }
+    func setMtsEsp(_ on: Bool) { h.setMtsEsp(h.ctx, on ? 1 : 0) }
     var invertWheel: Bool {
         get { h.invertWheel(h.ctx) != 0 }
         set { h.setInvertWheel(h.ctx, newValue ? 1 : 0) }
     }
-    var tuningFlags: Int { Int(h.tuningFlags(h.ctx)) }
-    func setTuningAutoConnect(_ on: Bool) { h.setTuningAutoConnect(h.ctx, on ? 1 : 0) }
-    func loadTuning(_ path: String, mapping: Bool) -> Bool {
-        path.withCString { h.loadTuningFile(h.ctx, $0, mapping ? 1 : 0) } != 0
-    }
-    func clearTuning(mappingOnly: Bool) { h.clearTuning(h.ctx, mappingOnly ? 1 : 0) }
     func loadedProgram() -> (bank: Int, slot: Int)? {
         var bank: Int32 = -1, slot: Int32 = -1
         h.loadedProgram(h.ctx, &bank, &slot)

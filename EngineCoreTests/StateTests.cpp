@@ -65,6 +65,33 @@ OXO_TEST(StateWithoutZoom) {
     OXO_EXPECT(s2::WriteSy1(out.patch) == s2::WriteSy1(in.patch));
 }
 
+OXO_TEST(StateDesktopMtsEspWritesOneLineAndRoundTrips) {
+    vst3::PluginState in = Sample(), out;
+    in.mtsEsp = true;
+    in.otherSession = "oxo.future=retained\n";
+    const auto blob = vst3::EncodeState(in);
+    OXO_EXPECT_EQ(int(blob[4]), 4);
+    const auto text = TextOf(blob, in);
+    const std::string_view flag = "oxo.mtsEsp=1\n";
+    OXO_EXPECT(text.find(flag) != std::string_view::npos && text.find(flag) == text.rfind(flag));
+    OXO_EXPECT(vst3::DecodeState(blob.data(), blob.size(), out, /*readMtsEsp=*/true));
+    OXO_EXPECT(out.mtsEsp);
+    OXO_EXPECT_EQ(out.otherSession, in.otherSession);
+    OXO_EXPECT_EQ(s2::WriteSy1(out.patch), s2::WriteSy1(in.patch));
+    OXO_EXPECT(vst3::DecodeState(blob.data(), blob.size(), out)); // AUv3 keeps the line opaque
+    OXO_EXPECT(!out.mtsEsp && out.otherSession == std::string(flag) + in.otherSession);
+}
+
+OXO_TEST(StateDesktopMtsEspDefaultsOffWhenLineIsMissing) {
+    const vst3::PluginState in = Sample();
+    const auto blob = vst3::EncodeState(in);
+    OXO_EXPECT(TextOf(blob, in).find("oxo.mtsEsp=") == std::string_view::npos);
+    vst3::PluginState out;
+    out.mtsEsp = true;
+    OXO_EXPECT(vst3::DecodeState(blob.data(), blob.size(), out, /*readMtsEsp=*/true));
+    OXO_EXPECT(!out.mtsEsp);
+}
+
 // A later version's chunk: a higher version number reads as v4, its unknown
 // session lines are kept and written back; a patch named like a session
 // line stays a name; a malformed zoom line is ignored (the valid one stays).

@@ -105,9 +105,6 @@ private:
     void hoverChanged(int control, int chrome);
     void drawStatic(Gdiplus::Graphics& g);
     void drawDynamic(Gdiplus::Graphics& g);
-    void drawTuningDialog(Gdiplus::Graphics& g);
-    void tuningClick(float x, float y);
-    void closeTuningDialog();
     void drawControlStatic(Gdiplus::Graphics& g, const Control& c);
     void drawControlDynamic(Gdiplus::Graphics& g, const Control& c, bool hovered);
     void drawWave(Gdiplus::Graphics& g, const Control& c);
@@ -145,8 +142,6 @@ private:
     void showImportDialog(int screenX, int screenY);
     void refreshBanks();
     bool isVersionBox(float x, float y) const;
-    int tuningFlags_ = 0;
-    bool tuningDialog_ = false;
     float versionLeft_ = 593.f; // the version box's left edge, sized to its text in drawStatic
     int displayBankNumber(int bank) const;
     int bankRowOf(int bank) const;       // its row in the bank list, -1 = not listed
@@ -257,7 +252,7 @@ private:
     void messageBox(const std::wstring& text, const wchar_t* title, UINT flags, std::function<void(int)> then = {});
     void askText(const wchar_t* title, const wchar_t* label, const std::wstring& text,
                  std::function<void(const std::wstring&)> then);
-    enum class FileDialog { ImportFile, OpenPatch, SavePatch, ScalaScale, ScalaMapping };
+    enum class FileDialog { ImportFile, OpenPatch, SavePatch };
     void chooseFile(FileDialog kind, std::function<void(const std::wstring&)> then);
     void revealInExplorer(const std::string& utf8Path) const;
     void pickFolder(const wchar_t* title, std::function<void(const std::wstring&)> then);

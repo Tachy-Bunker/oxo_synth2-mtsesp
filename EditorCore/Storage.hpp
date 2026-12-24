@@ -128,6 +128,11 @@ inline constexpr const char *kProgramChangeKey = "programChange";
 inline bool LoadProgramChange() { return settings::LoadBool(Root(), kProgramChangeKey, false); }
 inline bool SaveProgramChange(bool on) { return settings::SaveBool(Root(), kProgramChangeKey, on); }
 
+// Desktop MTS-ESP preference seeds new instances. Session restore is independent.
+inline constexpr const char *kMtsEspKey = "mtsEsp";
+inline bool LoadMtsEsp() { return settings::LoadBool(Root(), kMtsEspKey, false); }
+inline bool SaveMtsEsp(bool on) { return settings::SaveBool(Root(), kMtsEspKey, on); }
+
 // Menu > Invert mouse wheel: the wheel over a value control (knob, button,
 // display) turns it the other way; scrolled lists keep the desktop's
 // direction. For what the system cannot tell the editor: natural

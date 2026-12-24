@@ -79,7 +79,6 @@ target_compile_features(OxoSynth2VST3 PRIVATE cxx_std_20)
 target_compile_options(OxoSynth2VST3 PRIVATE -O2 -fno-fast-math)
 target_include_directories(OxoSynth2VST3 PRIVATE
     "${OXO_ROOT}" "${OXO_GENERATED_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/Source")
-target_compile_definitions(OxoSynth2VST3 PRIVATE OXO_MTS_ESP=1)
 target_link_libraries(OxoSynth2VST3 PRIVATE sdk ZLIB::ZLIB ${CMAKE_DL_LIBS})
 if(OXO_LINUX_EDITOR)
     find_package(PkgConfig REQUIRED)

@@ -78,20 +78,16 @@ public protocol SynthHost: AnyObject {
     /// Menu > Program change: MIDI program changes played (true) or
     /// ignored; a per-user preference, saved by the wrapper.
     var programChange: Bool { get set }
+    var mtsEsp: Bool? { get }
+    func setMtsEsp(_ on: Bool)
     /// Menu > Invert mouse wheel (mac only): value wheels turn the other
     /// way; a per-user preference shared by every instance.
     var invertWheel: Bool { get set }
-    var tuningFlags: Int { get }
-    func setTuningAutoConnect(_ on: Bool)
-    func loadTuning(_ path: String, mapping: Bool) -> Bool
-    func clearTuning(mappingOnly: Bool)
 }
 
 public extension SynthHost {
-    var tuningFlags: Int { 0 }
-    func setTuningAutoConnect(_ on: Bool) {}
-    func loadTuning(_ path: String, mapping: Bool) -> Bool { false }
-    func clearTuning(mappingOnly: Bool) {}
+    var mtsEsp: Bool? { nil }
+    func setMtsEsp(_ on: Bool) {}
 }
 
 /// The voice grid's feed, apart from SynthModel so a 30 Hz change only
@@ -140,7 +136,6 @@ private struct LibraryInfo: Decodable {
 enum FileAction: Equatable {
     case importBanks, importFolder, loadPatch, savePatch
     case exportBank(String)
-    case loadTuning(mapping: Bool)
 }
 
 /// What one Import… answered (EngineCore/PatchLibrary.hpp `ImportResult`,
@@ -218,41 +213,6 @@ final class SynthModel: ObservableObject {
     /// confirmation, nil = none.
     @Published var bankToDelete: String?
     @Published var fileAction: FileAction?
-    @Published var showTuning = false
-    @Published var tuningError: String?
-    @Published private(set) var tuningFlags = 0
-
-    var mtsAvailable: Bool { tuningFlags & Int(OXO_TUNING_MTS_AVAILABLE) != 0 }
-    var mtsAutoConnect: Bool { tuningFlags & Int(OXO_TUNING_MTS_AUTO) != 0 }
-    var mtsConnected: Bool { tuningFlags & Int(OXO_TUNING_MTS_CONNECTED) != 0 }
-    var sclLoaded: Bool { tuningFlags & Int(OXO_TUNING_SCL_LOADED) != 0 }
-    var kbmLoaded: Bool { tuningFlags & Int(OXO_TUNING_KBM_LOADED) != 0 }
-
-    func setTuningAutoConnect(_ on: Bool) {
-        host.setTuningAutoConnect(on)
-        refreshTuning()
-    }
-
-    func loadTuning(_ url: URL, mapping: Bool) {
-        #if os(iOS)
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        #endif
-        let loaded = host.loadTuning(url.path, mapping: mapping)
-        tuningError = loaded ? nil : "Unable to load this \(mapping ? ".kbm mapping" : ".scl scale")."
-        refreshTuning()
-    }
-
-    func clearTuning(mappingOnly: Bool) {
-        host.clearTuning(mappingOnly: mappingOnly)
-        tuningError = nil
-        refreshTuning()
-    }
-
-    private func refreshTuning() {
-        let flags = host.tuningFlags
-        if tuningFlags != flags { tuningFlags = flags }
-    }
     /// The in-panel Themes dialog (menu > Themes…).
     @Published var showThemes = false
     /// This instance's palette: kept in the host session, never in a patch;
@@ -274,6 +234,13 @@ final class SynthModel: ObservableObject {
             flash(programChange ? "program change: on" : "program change: off")
         }
     }
+    var mtsEsp: Bool? { host.mtsEsp }
+
+    func setMtsEsp(_ on: Bool) {
+        host.setMtsEsp(on)
+        flash(on ? "mts-esp: on" : "mts-esp: off")
+    }
+
     /// Menu > Invert mouse wheel (checkmark): knobs, buttons and displays
     /// turn the other way (on top of `deviceDeltaY`, for what macOS does
     /// not report: wheel reversers, VMs); scrolled lists are not affected.
@@ -347,7 +314,6 @@ final class SynthModel: ObservableObject {
     }
 
     private func poll() {
-        refreshTuning()
         var fresh = values
         var changed = false
         for id in 0..<Self.hostParamCount {

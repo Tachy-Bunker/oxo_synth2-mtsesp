@@ -22,6 +22,8 @@ OxoSynth2Processor::OxoSynth2Processor() {
     setControllerClass(kOxoSynth2ControllerUID);
     const s2::MidiLearnTable learned = storage::LoadMidiLearn();
     programChangeOn_ = storage::LoadProgramChange();
+    mtsEsp_.SetEnabled(storage::LoadMtsEsp());
+    synth_.SetNoteTuning(&mtsEsp_, MtsEspClient::Pitch);
     // A fresh instance plays the library's first patch (Synth1: program 001
     // of the first bank); a session's setState replaces it.
     s2::Sy1Patch patch;
@@ -52,35 +54,6 @@ tresult PLUGIN_API OxoSynth2Processor::setActive(TBool state) {
 
 // The editor renamed / loaded a patch: keep the name for the state chunk.
 tresult PLUGIN_API OxoSynth2Processor::notify(Vst::IMessage *message) {
-    if (message && strcmp(message->getMessageID(), "OxoTuning") == 0) {
-        const void *data = nullptr;
-        uint32 size = 0;
-        auto *attributes = message->getAttributes();
-        if (!attributes || attributes->getBinary("state", data, size) != kResultOk ||
-            size == 0 || size > 12 * kMaxTuningFile + 128) return kResultFalse;
-        const std::string_view state(static_cast<const char *>(data), size);
-        const auto settings = DecodeTuning(state);
-        {
-            std::lock_guard<std::mutex> lock(nameMutex_);
-            if (!tuning_.Configure(settings)) return kResultFalse;
-            tuningState_ = EncodeTuning(settings);
-        }
-        return kResultOk;
-    }
-    if (message && strcmp(message->getMessageID(), "OxoTuningQuery") == 0) {
-        bool connected;
-        {
-            std::lock_guard<std::mutex> lock(nameMutex_);
-            connected = tuning_.Connected();
-        }
-        if (auto *reply = allocateMessage()) {
-            reply->setMessageID("OxoTuningStatus");
-            reply->getAttributes()->setInt("connected", connected);
-            sendMessage(reply);
-            reply->release();
-        }
-        return kResultOk;
-    }
     if (message && strcmp(message->getMessageID(), "OxoPatchName") == 0) {
         const void *data = nullptr;
         uint32 size = 0;
@@ -138,6 +111,14 @@ tresult PLUGIN_API OxoSynth2Processor::notify(Vst::IMessage *message) {
         }
         return kResultOk;
     }
+    if (message && strcmp(message->getMessageID(), "OxoMtsEsp") == 0) {
+        int64 on = 0;
+        if (message->getAttributes() && message->getAttributes()->getInt("on", on) == kResultOk) {
+            std::lock_guard<std::mutex> lock(nameMutex_);
+            mtsEsp_.SetEnabled(on != 0);
+        }
+        return kResultOk;
+    }
     if (message && strcmp(message->getMessageID(), "OxoProgramChangeOn") == 0) {
         int64 on = 0;
         if (message->getAttributes() && message->getAttributes()->getInt("on", on) == kResultOk) programChangeOn_ = on != 0;
@@ -167,7 +148,7 @@ tresult PLUGIN_API OxoSynth2Processor::getState(IBStream *state) {
         st.theme = theme_;
         st.editorZoom = editorZoom_;
         st.otherSession = otherSession_;
-        st.tuning = tuningState_;
+        st.mtsEsp = mtsEsp_.Enabled();
     }
     for (int i = 0; i < s2::kParamCount; ++i) st.patch.values[i] = values_[i].load();
     st.volume = volume_.load();
@@ -183,7 +164,7 @@ tresult PLUGIN_API OxoSynth2Processor::setState(IBStream *state) {
     for (int32 read = 0; state->read(chunk, sizeof chunk, &read) == kResultOk && read > 0;)
         blob.insert(blob.end(), chunk, chunk + read);
     vst3::PluginState st;
-    if (!vst3::DecodeState(blob.data(), blob.size(), st)) return kResultFalse;
+    if (!vst3::DecodeState(blob.data(), blob.size(), st, /*readMtsEsp=*/true)) return kResultFalse;
     volume_ = st.volume;
     {
         std::lock_guard<std::mutex> lock(nameMutex_);
@@ -193,13 +174,7 @@ tresult PLUGIN_API OxoSynth2Processor::setState(IBStream *state) {
         theme_ = st.theme;
         editorZoom_ = st.editorZoom;
         otherSession_ = st.otherSession;
-        auto settings = DecodeTuning(st.tuning);
-        if (!tuning_.Configure(settings)) {
-            settings.scl.clear();
-            settings.kbm.clear();
-            tuning_.Configure(settings);
-        }
-        tuningState_ = EncodeTuning(settings);
+        mtsEsp_.SetEnabled(st.mtsEsp);
     }
     for (int i = 0; i < s2::kParamCount; ++i) values_[i] = st.patch.values[i];
     clearDelay_ = true;
@@ -274,7 +249,7 @@ void OxoSynth2Processor::applyProgram(int program, int32 offset, Vst::IParameter
 }
 
 tresult PLUGIN_API OxoSynth2Processor::process(Vst::ProcessData &data) {
-    const TuningRuntime::Block tuningBlock(tuning_);
+    const MtsEspClient::Block tuningBlock(mtsEsp_);
     using Point = TimedInput;
     if (panic_.exchange(false)) synth_.Panic();
     if (clearDelay_.exchange(false)) { // a patch load, before its parameter edits
@@ -334,8 +309,8 @@ tresult PLUGIN_API OxoSynth2Processor::process(Vst::ProcessData &data) {
         if (p.kind == 0) {
             applyParameter(p.id, p.value, at, data.outputParameterChanges);
         } else if (p.event.type == Vst::Event::kNoteOnEvent) {
-            synth_.NoteOn(p.event.noteOn.pitch, std::clamp(int(std::lround(p.event.noteOn.velocity * 127.f)), 1, 127),
-                          p.event.noteOn.channel);
+            const auto &note = p.event.noteOn;
+            synth_.NoteOn(note.pitch, std::clamp(int(std::lround(note.velocity * 127.f)), 1, 127), note.channel);
         } else if (p.event.type == Vst::Event::kNoteOffEvent) {
             synth_.NoteOff(p.event.noteOff.pitch, p.event.noteOff.channel);
         }

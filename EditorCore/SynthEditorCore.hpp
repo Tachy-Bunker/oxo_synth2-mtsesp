@@ -13,7 +13,6 @@
 #include "EditorCore/OxoSynth2Bridge.h"
 #include "EditorCore/Storage.hpp"
 #include "EditorCore/Trash.hpp"
-#include "EditorCore/Tuning.hpp"
 
 #if defined(_WIN32)
 #include "Windows_Build/Source/WindowsPresetIndex.hpp"
@@ -23,7 +22,6 @@
 #include <algorithm>
 #include <fstream>
 #include <string>
-#include <string_view>
 
 namespace oxo {
 
@@ -42,9 +40,6 @@ public:
     virtual void ProgramChanged(const s2::LibraryProgram &) {} // ditto (the state chunk keeps it)
     virtual void ThemeChanged(const std::string &) {}           // ditto
     virtual void EditorZoomChanged(int32_t) {}                  // ditto
-    virtual void TuningChanged(const TuningSettings &) {}
-    virtual bool MtsAvailable() const { return false; }
-    virtual bool MtsConnected() { return false; }
     virtual int32_t MidiCC(int id) = 0;
     virtual void SetMidiCC(int id, int32_t cc) = 0;
     virtual int32_t LastCC() = 0;
@@ -58,6 +53,8 @@ public:
     // ignores program changes; the setter also saves the preference.
     virtual bool ProgramChangeOn() { return false; }
     virtual void SetProgramChangeOn(bool) {}
+    virtual int32_t MtsEsp() const { return -1; } // desktop only
+    virtual void SetMtsEsp(bool) {}
 
     // ---- shared ----
     // `factory` = the read-only factory bank in the plugin bundle, `build` =
@@ -136,43 +133,6 @@ public:
     // state like the theme, 0 = never set.
     int32_t EditorZoom() const { return editorZoom_; }
     void RestoredEditorZoom(int32_t zoom) { editorZoom_ = std::max<int32_t>(zoom, 0); }
-
-    const TuningSettings &Tuning() const { return tuning_; }
-    void RestoredTuning(TuningSettings tuning) { tuning_ = std::move(tuning); }
-    int32_t TuningFlags() {
-        int32_t flags = 0;
-        if (MtsAvailable()) {
-            flags |= OXO_TUNING_MTS_AVAILABLE;
-            if (tuning_.autoConnect) {
-                flags |= OXO_TUNING_MTS_AUTO;
-                if (MtsConnected()) flags |= OXO_TUNING_MTS_CONNECTED;
-            }
-        }
-        if (!tuning_.scl.empty()) flags |= OXO_TUNING_SCL_LOADED;
-        if (!tuning_.kbm.empty()) flags |= OXO_TUNING_KBM_LOADED;
-        return flags;
-    }
-    void SetTuningAutoConnect(bool on) {
-        if (tuning_.autoConnect == on) return;
-        tuning_.autoConnect = on;
-        TuningChanged(tuning_);
-    }
-    bool LoadTuningFile(const std::filesystem::path &path, bool mapping) {
-        if (mapping && tuning_.scl.empty()) return false;
-        TuningSettings next = tuning_;
-        if (!ReadTuningFile(path, mapping ? next.kbm : next.scl)) return false;
-        if (!mapping) next.kbm.clear();
-        TuningPitches pitches;
-        if (!BuildTuning(next, pitches)) return false;
-        tuning_ = std::move(next);
-        TuningChanged(tuning_);
-        return true;
-    }
-    void ClearTuning(bool mappingOnly) {
-        tuning_.kbm.clear();
-        if (!mappingOnly) tuning_.scl.clear();
-        TuningChanged(tuning_);
-    }
 
     // A fresh instance (no session state): the first patch of the library
     // (Synth1 starts on program 001 of its first bank). False = empty library.
@@ -366,15 +326,8 @@ public:
             C(c)->editorZoom_ = zoom;
             C(c)->EditorZoomChanged(zoom);
         };
-        h.tuningFlags = [](void *c) { return C(c)->TuningFlags(); };
-        h.setTuningAutoConnect = [](void *c, int32_t on) { C(c)->SetTuningAutoConnect(on != 0); };
-        h.loadTuningFile = [](void *c, const char *p, int32_t mapping) {
-            if (!p) return int32_t(0);
-            const std::string_view bytes(p);
-            const std::u8string path(bytes.begin(), bytes.end());
-            return int32_t(C(c)->LoadTuningFile(std::filesystem::path(path), mapping != 0));
-        };
-        h.clearTuning = [](void *c, int32_t mapping) { C(c)->ClearTuning(mapping != 0); };
+        h.mtsEsp = [](void *c) { return C(c)->MtsEsp(); };
+        h.setMtsEsp = [](void *c, int32_t on) { C(c)->SetMtsEsp(on != 0); };
         return h;
     }
 
@@ -411,7 +364,6 @@ private:
         return scratch_.c_str();
     }
     std::string scratch_, json_;
-    TuningSettings tuning_;
 };
 
 } // namespace oxo

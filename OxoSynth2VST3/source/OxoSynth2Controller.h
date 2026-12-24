@@ -5,8 +5,6 @@
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 
-#include <atomic>
-#include <chrono>
 #include <string>
 
 namespace oxo {
@@ -23,7 +21,6 @@ public:
     }
 
     Steinberg::tresult PLUGIN_API initialize(Steinberg::FUnknown *context) SMTG_OVERRIDE;
-    Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage *message) SMTG_OVERRIDE;
     Steinberg::tresult PLUGIN_API setComponentState(Steinberg::IBStream *state) SMTG_OVERRIDE;
     Steinberg::IPlugView *PLUGIN_API createView(Steinberg::FIDString name) SMTG_OVERRIDE;
     Steinberg::tresult PLUGIN_API getMidiControllerAssignment(Steinberg::int32 busIndex, Steinberg::int16 channel,
@@ -47,15 +44,6 @@ public:
     void ProgramChanged(const s2::LibraryProgram &program) override;
     void ThemeChanged(const std::string &theme) override;
     void EditorZoomChanged(int32_t zoom) override;
-    void TuningChanged(const TuningSettings &tuning) override;
-    bool MtsAvailable() const override {
-#if defined(OXO_MTS_ESP)
-        return true;
-#else
-        return false;
-#endif
-    }
-    bool MtsConnected() override;
     int32_t MidiCC(int id) override { return id >= 0 && id < s2::kParamCount ? learnCc_[size_t(id)] : 0; }
     void SetMidiCC(int id, int32_t cc) override;
     int32_t LastCC() override;
@@ -64,6 +52,8 @@ public:
     bool ProgramBankChanged(const s2::ProgramBankValues &values) override;
     bool ProgramChangeOn() override { return programChangeOn_; }
     void SetProgramChangeOn(bool on) override;
+    int32_t MtsEsp() const override { return mtsEsp_; }
+    void SetMtsEsp(bool on) override;
 
     OBJ_METHODS(OxoSynth2Controller, EditControllerEx1)
     DEFINE_INTERFACES
@@ -72,10 +62,9 @@ public:
     REFCOUNT_METHODS(EditControllerEx1)
 
 private:
-    std::atomic<bool> mtsConnected_{false};
-    std::chrono::steady_clock::time_point tuningQuery_{};
     s2::MidiLearnTable learnCc_{};
     bool programChangeOn_ = false; // menu > Program change (per-user preference)
+    bool mtsEsp_ = false; // per instance, seeded from settings.json
 };
 
 } // namespace oxo

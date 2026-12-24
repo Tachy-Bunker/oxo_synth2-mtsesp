@@ -112,6 +112,7 @@ tresult PLUGIN_API OxoSynth2Controller::initialize(FUnknown *context) {
     addUnit(new Vst::Unit(unit));
     learnCc_ = storage::LoadMidiLearn();
     programChangeOn_ = storage::LoadProgramChange(); // the processor reads it too
+    mtsEsp_ = storage::LoadMtsEsp();
     ConfigureLibrary(storage::LibraryRoot(), storage::FactoryRoot(), OXO_BUILD_NUMBER);
     // A fresh instance starts on the library's first patch, like the
     // processor (hosts usually sync us with its state right after anyway).
@@ -131,60 +132,15 @@ tresult PLUGIN_API OxoSynth2Controller::setComponentState(IBStream *state) {
     for (int32 read = 0; state->read(chunk, sizeof chunk, &read) == kResultOk && read > 0;)
         blob.insert(blob.end(), chunk, chunk + read);
     vst3::PluginState st;
-    if (!vst3::DecodeState(blob.data(), blob.size(), st)) return kResultFalse;
+    if (!vst3::DecodeState(blob.data(), blob.size(), st, /*readMtsEsp=*/true)) return kResultFalse;
     const s2::Sy1Patch &patch = st.patch;
     for (int i = 0; i < s2::kParamCount; ++i) setParamNormalized(Vst::ParamID(i), s2::ToNormalized(i, patch.values[i]));
     setParamNormalized(Vst::ParamID(s2::kVolumeParamId), s2::ToNormalized(s2::kVolumeParamId, st.volume));
     RestoredTheme(st.theme);
     RestoredEditorZoom(int32_t(st.editorZoom));
-    auto tuning = DecodeTuning(st.tuning);
-    TuningPitches pitches;
-    if (!BuildTuning(tuning, pitches)) {
-        tuning.scl.clear();
-        tuning.kbm.clear();
-    }
-    RestoredTuning(std::move(tuning));
-    mtsConnected_ = false;
-    tuningQuery_ = {};
+    mtsEsp_ = st.mtsEsp;
     RestoredPatch(patch.name, patch.color, st.program);
     return kResultOk;
-}
-
-tresult PLUGIN_API OxoSynth2Controller::notify(Vst::IMessage *message) {
-    if (message && strcmp(message->getMessageID(), "OxoTuningStatus") == 0) {
-        int64 connected = 0;
-        if (message->getAttributes() && message->getAttributes()->getInt("connected", connected) == kResultOk)
-            mtsConnected_ = connected != 0;
-        return kResultOk;
-    }
-    return EditControllerEx1::notify(message);
-}
-
-void OxoSynth2Controller::TuningChanged(const TuningSettings &tuning) {
-    std::string state = EncodeTuning(tuning);
-    if (state.empty()) state = "{}";
-    if (auto *message = allocateMessage()) {
-        message->setMessageID("OxoTuning");
-        message->getAttributes()->setBinary("state", state.data(), uint32(state.size()));
-        sendMessage(message);
-        message->release();
-    }
-    mtsConnected_ = false;
-    tuningQuery_ = {};
-    setDirty(true);
-}
-
-bool OxoSynth2Controller::MtsConnected() {
-    const auto now = std::chrono::steady_clock::now();
-    if (now >= tuningQuery_) {
-        tuningQuery_ = now + std::chrono::milliseconds(250);
-        if (auto *message = allocateMessage()) {
-            message->setMessageID("OxoTuningQuery");
-            sendMessage(message);
-            message->release();
-        }
-    }
-    return mtsConnected_;
 }
 
 IPlugView *PLUGIN_API OxoSynth2Controller::createView(FIDString name) {
@@ -360,6 +316,19 @@ void OxoSynth2Controller::SetProgramChangeOn(bool on) {
         sendMessage(message);
         message->release();
     }
+}
+
+void OxoSynth2Controller::SetMtsEsp(bool on) {
+    if (on == mtsEsp_) return;
+    mtsEsp_ = on;
+    storage::SaveMtsEsp(on);
+    if (Vst::IMessage *message = allocateMessage()) {
+        message->setMessageID("OxoMtsEsp");
+        if (Vst::IAttributeList *attributes = message->getAttributes()) attributes->setInt("on", on ? 1 : 0);
+        sendMessage(message);
+        message->release();
+    }
+    setDirty(true);
 }
 
 int32_t OxoSynth2Controller::LastCC() {

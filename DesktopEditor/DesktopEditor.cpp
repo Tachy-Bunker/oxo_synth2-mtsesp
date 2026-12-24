@@ -51,8 +51,6 @@ constexpr const wchar_t* kTrash=L"Trash";
 // Theme.lcdText (Shared/SynthControls.swift): fixed browser / LCD text.
 constexpr int kLcdText=0xE0FFFF;
 // Regions redrawn on their own (design coordinates).
-const RectF kTuningStatusRect(233,5,121,22), kTuningDialogRect(222,31,280,185);
-constexpr float kTuningRowsTop = 67.f, kTuningRowStep = 23.f;
 const RectF kLcdRect(50,484,432,70), kGridRect(548,505,216,28), kBrowserRect(6,34,758,444);
 
 Color rgb(int rgbValue) { return Color(255, (rgbValue>>16)&255, (rgbValue>>8)&255, rgbValue&255); }
@@ -1167,9 +1165,6 @@ void DesktopEditor::drawStatic(Graphics& g) {
 
 void DesktopEditor::drawDynamic(Graphics& g) {
     const auto& p=colors_;
-    if(visible(kTuningStatusRect))
-        text(g,(tuningFlags_ & OXO_TUNING_MTS_CONNECTED) ? L"MTS-ESP connected" : L"Microtuning",
-             kTuningStatusRect.X,kTuningStatusRect.Y,kTuningStatusRect.Width,kTuningStatusRect.Height,11,p[kLabel],true,true);
     // The browser covers the whole panel area: only the bottom bar shows.
     for(size_t i=0;i<controls_.size();++i) {
         const auto& c=controls_[i];
@@ -1248,60 +1243,6 @@ void DesktopEditor::drawDynamic(Graphics& g) {
         text(g,press_.label,r.X+3,r.Y,r.Width-6,r.Height,10.2f,rgb(kLcdText),false,false,true);
     }
     drawBankTip(g);
-    drawTuningDialog(g);
-}
-
-void DesktopEditor::drawTuningDialog(Graphics& g) {
-    const auto& r=kTuningDialogRect;
-    if(!tuningDialog_ || !visible(r)) return;
-    const auto& p=colors_;
-    fill(g,p[kPanel],r.X,r.Y,r.Width,r.Height);
-    stroke(g,muted(p[kPanel],.36f),r.X,r.Y,r.Width,r.Height);
-    text(g,L"Microtuning",r.X,r.Y+4,r.Width,17,14,p[kLabel],true,true);
-    const bool scl=tuningFlags_ & OXO_TUNING_SCL_LOADED, kbm=tuningFlags_ & OXO_TUNING_KBM_LOADED;
-    const wchar_t* status=(tuningFlags_ & OXO_TUNING_MTS_CONNECTED) ? L"MTS-ESP connected" :
-        scl ? (kbm ? L"Scala scale and keyboard mapping" : L"Scala scale") : L"12-tone equal temperament";
-    text(g,status,r.X,r.Y+20,r.Width,15,11,p[kLabel],false,true);
-    const std::array<const wchar_t*,6> labels={
-        (tuningFlags_ & OXO_TUNING_MTS_AUTO) ? L"Disable MTS-ESP auto-connect" : L"Enable MTS-ESP auto-connect",
-        L"Load .scl...", L"Load .kbm...", L"Clear Scala tuning", L"Clear .kbm", L"Close"
-    };
-    const bool enabled[]={bool(tuningFlags_ & OXO_TUNING_MTS_AVAILABLE),true,scl,scl,kbm,true};
-    for(size_t i=0;i<labels.size();++i) {
-        const float y=kTuningRowsTop+float(i)*kTuningRowStep;
-        const Color color=enabled[i] ? p[kButton] : muted(p[kButton],.65f);
-        darkButton(g,color,r.X+28,y,r.Width-56,20,false);
-        text(g,labels[i],r.X+28,y,r.Width-56,20,11,enabled[i] ? rgb(0xFFFFFF) : rgb(0xBBBBBB),true,true);
-    }
-}
-
-void DesktopEditor::closeTuningDialog() {
-    tuningDialog_=false;
-    invalidate(kTuningDialogRect);
-}
-
-void DesktopEditor::tuningClick(float x,float y) {
-    const auto& r=kTuningDialogRect;
-    if(x<r.X || x>=r.X+r.Width || y<r.Y || y>=r.Y+r.Height) {
-        closeTuningDialog();
-        return;
-    }
-    if(x<r.X+28 || x>=r.X+r.Width-28 || y<kTuningRowsTop) return;
-    const int row=int((y-kTuningRowsTop)/kTuningRowStep);
-    const bool hasScale=tuningFlags_ & OXO_TUNING_SCL_LOADED;
-    if(row==0 && (tuningFlags_ & OXO_TUNING_MTS_AVAILABLE) && hooks_.setTuningAutoConnect) {
-        hooks_.setTuningAutoConnect(hooks_.ctx,(tuningFlags_ & OXO_TUNING_MTS_AUTO)==0);
-    } else if((row==1 || (row==2 && hasScale)) && hooks_.loadTuningFile) {
-        const bool mapping=row==2;
-        chooseFile(mapping ? FileDialog::ScalaMapping : FileDialog::ScalaScale,[this,mapping](const std::wstring& file) {
-            const std::string path=toUtf8(file);
-            if(!hooks_.loadTuningFile(hooks_.ctx,path.c_str(),mapping))
-                messageBox(mapping ? L"Unable to load this .kbm mapping." : L"Unable to load this .scl scale.",
-                           L"Microtuning",MB_ICONWARNING);
-        });
-    } else if(hooks_.clearTuning && ((row==3 && hasScale) || (row==4 && (tuningFlags_ & OXO_TUNING_KBM_LOADED)))) {
-        hooks_.clearTuning(hooks_.ctx,row==4);
-    } else if(row==5) closeTuningDialog();
 }
 
 void DesktopEditor::refreshBanks() {
@@ -1749,7 +1690,6 @@ void DesktopEditor::commitWrite() {
 // Enter write. With Ctrl / Alt / Win held, and the arrows with the browser
 // closed (as the mac): the host's. False = not ours.
 bool DesktopEditor::keyDown(UINT key) {
-    if(tuningDialog_ && key==VK_ESCAPE) {closeTuningDialog();return true;}
     dismissBankTip();
     if((GetKeyState(VK_CONTROL)|GetKeyState(VK_MENU)|GetKeyState(VK_LWIN)|GetKeyState(VK_RWIN))&0x8000) return false;
     if(key==VK_ESCAPE) {
@@ -2087,7 +2027,6 @@ void DesktopEditor::updateHover(float x,float y) {
 
 void DesktopEditor::mouseDown(float x,float y,bool doubleClick) {
     dismissBankTip();
-    if(tuningDialog_) {tuningClick(x,y);return;}
     if(typeMenu_>=0) { // a pick, or a click anywhere else closes it
         const int id=typeMenu_, v=typeMenuHit(x,y);
         closeTypeMenu();
@@ -2100,12 +2039,6 @@ void DesktopEditor::mouseDown(float x,float y,bool doubleClick) {
         resizeStartWidth_=rect.getWidth();
         resizeDragging_=true;
         SetCapture(window_);
-        return;
-    }
-    if(x>=kTuningStatusRect.X && x<kTuningStatusRect.X+kTuningStatusRect.Width &&
-       y>=kTuningStatusRect.Y && y<kTuningStatusRect.Y+kTuningStatusRect.Height) {
-        tuningDialog_=true;
-        invalidate(kTuningDialogRect);
         return;
     }
     // The version box opens the project page (SynthPanelView.projectURL).
@@ -2406,6 +2339,8 @@ void DesktopEditor::showMainMenu(int x,int y) {
     AppendMenuW(menu,MF_STRING,13,midiLearn_?L"Exit MIDI Learn":L"MIDI Learn");
     const bool programChange=hooks_.programChange && hooks_.programChange(hooks_.ctx)!=0;
     AppendMenuW(menu,MF_STRING|(programChange?MF_CHECKED:0),17,L"Program change");
+    const int mtsEsp=hooks_.mtsEsp ? hooks_.mtsEsp(hooks_.ctx) : -1;
+    if(mtsEsp>=0) AppendMenuW(menu,MF_STRING|(mtsEsp?MF_CHECKED:0),19,L"MTS-ESP");
     AppendMenuW(menu,MF_STRING,14,L"All notes off");
     HMENU sizeMenu=CreatePopupMenu(),themeMenu=CreatePopupMenu();
     appendSizes(sizeMenu,L"");
@@ -2422,7 +2357,7 @@ void DesktopEditor::showMainMenu(int x,int y) {
         AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
         AppendMenuW(menu,MF_STRING|(updateCheck_.Running()?MF_GRAYED:0),16,L"Check for updates...");
     }
-    popupMenu(menu,x,y,[this,programChange,invertWheel,picks](int selected) {
+    popupMenu(menu,x,y,[this,programChange,mtsEsp,invertWheel,picks](int selected) {
         switch(selected) {
             case 10:
                 if(hooks_.initializePatch)hooks_.initializePatch(hooks_.ctx);
@@ -2435,6 +2370,12 @@ void DesktopEditor::showMainMenu(int x,int y) {
                 if(hooks_.setProgramChange) {
                     hooks_.setProgramChange(hooks_.ctx,programChange?0:1);
                     flash(programChange?L"program change: off":L"program change: on");
+                }
+                break;
+            case 19:
+                if(hooks_.setMtsEsp && mtsEsp>=0) {
+                    hooks_.setMtsEsp(hooks_.ctx,mtsEsp?0:1);
+                    flash(mtsEsp?L"mts-esp: off":L"mts-esp: on");
                 }
                 break;
             case 15: showThemeEditor();break;
@@ -2512,14 +2453,6 @@ void DesktopEditor::showParameterMenu(int id,int x,int y) {
 void DesktopEditor::tick() {
     sharedThemes().flush(false);
     savePendingSize(false);
-    if(hooks_.tuningFlags) {
-        const int flags=hooks_.tuningFlags(hooks_.ctx);
-        if(flags!=tuningFlags_) {
-            tuningFlags_=flags;
-            invalidate(kTuningStatusRect);
-            if(tuningDialog_) invalidate(kTuningDialogRect);
-        }
-    }
     if(flashUntil_ && GetTickCount64()>=flashUntil_) flash({});
     if(bankTip_.dueAt && GetTickCount64()>=bankTip_.dueAt) {
         bankTip_.dueAt=0;bankTip_.shown=true;

@@ -37,7 +37,7 @@ struct SynthPanelView: View {
             // show the whole panel at the fit scale, text fields and the
             // bottom bar on screen.
             let scrolls = model.uiWidthMode && wide > fit
-                && !model.showBrowser && !model.showThemes && !model.showTuning && model.update == nil
+                && !model.showBrowser && !model.showThemes && model.update == nil
             let scale = scrolls ? wide : fit
             let contentHeight = Self.designSize.height * scale
             let maxOffset = scrolls ? max(0, contentHeight - size.height) : 0
@@ -98,11 +98,6 @@ struct SynthPanelView: View {
                          icons: id == 42 || id == 47 ? Self.lfoShapes : nil,
                          order: id == 42 || id == 47 ? Self.lfoShapeOrder : nil)
                     .uiOffset(x: spot.origin.x, y: spot.origin.y)
-            }
-            if model.showTuning {
-                Color.black.opacity(0.25)
-                    .onTapGesture { model.showTuning = false }
-                tuningDialog.place(245, 34, 280, 205)
             }
             if let state = model.update {
                 UpdateDialog(model: model, state: state)
@@ -205,18 +200,6 @@ struct SynthPanelView: View {
                 })
             Text("Virtual Analog").uiFont(PanelFont(size: 12, weight: .bold, italic: true)).foregroundColor(theme.dimInk)
             Spacer()
-            Button {
-                model.tuningError = nil
-                model.showTuning.toggle()
-            } label: {
-                Text(model.mtsConnected ? "MTS-ESP connected" : "Microtuning")
-                    .uiFont(11, weight: .semibold)
-                    .foregroundColor(theme.ink)
-                    .uiPadding(.vertical, 4)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens microtuning settings")
             if model.uiWidthModeStorage != nil {
                 UIModeToggle(model: model).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 * scale }
             }
@@ -232,39 +215,6 @@ struct SynthPanelView: View {
         }
         .uiPadding(.horizontal, 8)
         .place(0, 4, 770, 26)
-    }
-
-    private var tuningDialog: some View {
-        WithEditorScale { scale in
-            VStack(spacing: 8 * scale) {
-                Text("Microtuning").uiFont(14, weight: .bold)
-                Text(model.mtsConnected ? "MTS-ESP connected" : model.sclLoaded
-                     ? (model.kbmLoaded ? "Scala scale and keyboard mapping" : "Scala scale") : "12-tone equal temperament")
-                    .uiFont(11)
-                if model.mtsAvailable {
-                    PanelButton(title: model.mtsAutoConnect ? "Disable MTS-ESP auto-connect" : "Enable MTS-ESP auto-connect",
-                                width: 224) { model.setTuningAutoConnect(!model.mtsAutoConnect) }
-                }
-                HStack(spacing: 6 * scale) {
-                    PanelButton(title: "Load .scl...", width: 109) { model.fileAction = .loadTuning(mapping: false) }
-                    PanelButton(title: "Load .kbm...", width: 109) { model.fileAction = .loadTuning(mapping: true) }
-                        .disabled(!model.sclLoaded).opacity(model.sclLoaded ? 1 : 0.45)
-                }
-                HStack(spacing: 6 * scale) {
-                    PanelButton(title: "Clear Scala tuning", width: 109) { model.clearTuning(mappingOnly: false) }
-                        .disabled(!model.sclLoaded).opacity(model.sclLoaded ? 1 : 0.45)
-                    PanelButton(title: "Clear .kbm", width: 109) { model.clearTuning(mappingOnly: true) }
-                        .disabled(!model.kbmLoaded).opacity(model.kbmLoaded ? 1 : 0.45)
-                }
-                if let error = model.tuningError { Text(error).uiFont(11) }
-                PanelButton(title: "Close", width: 75) { model.showTuning = false }
-                    .keyboardShortcut(.cancelAction)
-            }
-            .foregroundColor(theme.ink)
-            .uiFrame(width: 280, height: 205)
-            .background(theme.panel)
-            .overlay(Rectangle().strokeBorder(theme.edge, lineWidth: scale))
-        }
     }
 
     private static let version = UpdateCheck.installed.version + (UpdateCheck.installed.build > 0 ? "(\(UpdateCheck.installed.build))" : "")
